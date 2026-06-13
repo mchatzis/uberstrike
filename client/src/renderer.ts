@@ -8,6 +8,9 @@ interface PlayerVisual {
   group: THREE.Group;
   modelRoot: THREE.Group;
   modelKind: 'robot' | 'fallback';
+  weaponRoot: THREE.Group;
+  rifleWeapon: THREE.Group;
+  laserWeapon: THREE.Group;
   materials: THREE.Material[];
   mixer: THREE.AnimationMixer | null;
   idleAction: THREE.AnimationAction | null;
@@ -56,12 +59,16 @@ interface RobotTemplate {
   scene: THREE.Group;
   idleClip: THREE.AnimationClip | null;
   walkingClip: THREE.AnimationClip | null;
+  nativeHeight: number;
 }
 
 const ROBOT_ANIMATION_SPEED = 0.45;
 const WEAPON_RIFLE = 0;
 const WEAPON_LASER = 1;
 const VIEWMODEL_SCALE = 0.68;
+const WEAPON_MESH_LENGTH = 0.42;
+const WEAPON_LENGTH_RATIO = 0.38;
+const ROBOT_NATIVE_HEIGHT_FALLBACK = 1.86;
 
 // Enemy name tags are revealed only when the aim ray crosses their body box (grown
 // by this padding for aim slack), within line of sight, and inside range — far
@@ -329,7 +336,7 @@ export class GameRenderer {
     this.laserViewModel.visible = alive && weapon === WEAPON_LASER;
   }
 
-  private createRifleViewModel(): THREE.Group {
+  private buildRifleWeapon(): THREE.Group {
     const group = new THREE.Group();
     const toy = (color: number, emissive = 0, emissiveIntensity = 0) =>
       new THREE.MeshStandardMaterial({ color, roughness: 0.68, metalness: 0.08, emissive, emissiveIntensity });
@@ -384,13 +391,18 @@ export class GameRenderer {
     fin.rotation.x = -0.35;
     group.add(fin);
 
+    return group;
+  }
+
+  private createRifleViewModel(): THREE.Group {
+    const group = this.buildRifleWeapon();
     group.position.set(0.22, -0.22, -0.34);
     group.rotation.set(-0.06, 0.08, 0.02);
     group.scale.setScalar(VIEWMODEL_SCALE);
     return group;
   }
 
-  private createLaserViewModel(): THREE.Group {
+  private buildLaserWeapon(): THREE.Group {
     const group = new THREE.Group();
     const toy = (color: number, emissive = 0, emissiveIntensity = 0) =>
       new THREE.MeshStandardMaterial({ color, roughness: 0.64, metalness: 0.1, emissive, emissiveIntensity });
@@ -446,10 +458,63 @@ export class GameRenderer {
     spark.position.set(0, 0.01, -0.31);
     group.add(spark);
 
+    return group;
+  }
+
+  private createLaserViewModel(): THREE.Group {
+    const group = this.buildLaserWeapon();
     group.position.set(0.16, -0.18, -0.3);
     group.rotation.set(-0.04, 0.04, 0);
     group.scale.setScalar(VIEWMODEL_SCALE);
     return group;
+  }
+
+  private createWorldWeaponRoot(
+    anchor: THREE.Object3D,
+    modelKind: PlayerVisual['modelKind'],
+  ): { weaponRoot: THREE.Group; rifleWeapon: THREE.Group; laserWeapon: THREE.Group } {
+    const weaponRoot = new THREE.Group();
+    const rifleWeapon = this.buildRifleWeapon();
+    const laserWeapon = this.buildLaserWeapon();
+    const scale = this.computeWorldWeaponScale();
+    rifleWeapon.scale.setScalar(scale);
+    laserWeapon.scale.setScalar(scale);
+    rifleWeapon.rotation.set(-0.06, 0, 0.02);
+    laserWeapon.rotation.set(-0.04, 0, 0);
+    weaponRoot.add(rifleWeapon, laserWeapon);
+    weaponRoot.rotation.y = Math.PI;
+    weaponRoot.position.copy(this.worldWeaponOffset(modelKind));
+    anchor.add(weaponRoot);
+    weaponRoot.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+      }
+    });
+    return { weaponRoot, rifleWeapon, laserWeapon };
+  }
+
+  private computeWorldWeaponScale(): number {
+    const height = this.rules?.player_height ?? 4.5;
+    const desiredLength = height * WEAPON_LENGTH_RATIO;
+    return desiredLength / WEAPON_MESH_LENGTH;
+  }
+
+  private worldWeaponOffset(modelKind: PlayerVisual['modelKind']): THREE.Vector3 {
+    const height = this.rules?.player_height ?? 4.5;
+    const halfWidth = this.rules?.player_half_width ?? 0.75;
+    if (modelKind === 'robot') {
+      return new THREE.Vector3(-halfWidth * 0.58, height * 0.46, halfWidth * 0.58);
+    }
+    return new THREE.Vector3(halfWidth * 0.55, height * 0.52, halfWidth * 0.85);
+  }
+
+  private updatePlayerWeapon(visual: PlayerVisual, player: PlayerSnapshot) {
+    visual.weaponRoot.position.copy(this.worldWeaponOffset(visual.modelKind));
+    visual.weaponRoot.rotation.x = 0;
+    visual.weaponRoot.rotation.y = Math.PI;
+    visual.weaponRoot.visible = player.alive;
+    visual.rifleWeapon.visible = player.alive && player.weapon === WEAPON_RIFLE && !player.scoped;
+    visual.laserWeapon.visible = player.alive && player.weapon === WEAPON_LASER;
   }
 
   private updateScopedFog(scoped: boolean) {
@@ -479,6 +544,7 @@ export class GameRenderer {
       visual.group.visible = player.alive;
 
       this.tintPlayer(visual, this.playerColor(player), player.alive ? 1 : 0.2);
+      this.updatePlayerWeapon(visual, player);
       this.updateLabel(visual.label, player);
     });
 
@@ -498,6 +564,7 @@ export class GameRenderer {
     const group = new THREE.Group();
     const model = this.createPlayerModel(player);
     group.add(model.root);
+    const weapons = this.createWorldWeaponRoot(group, model.kind);
 
     this.playersGroup.add(group);
 
@@ -509,6 +576,9 @@ export class GameRenderer {
       group,
       modelRoot: model.root,
       modelKind: model.kind,
+      weaponRoot: weapons.weaponRoot,
+      rifleWeapon: weapons.rifleWeapon,
+      laserWeapon: weapons.laserWeapon,
       materials: this.collectMaterials(model.root),
       mixer: null,
       idleAction: null,
@@ -528,10 +598,14 @@ export class GameRenderer {
     loader.load(
       '/three/models/RobotExpressive.glb',
       (gltf) => {
+        const armature = gltf.scene.getObjectByName('RobotArmature') ?? gltf.scene;
+        const bounds = new THREE.Box3().setFromObject(armature);
+        const measuredHeight = bounds.getSize(new THREE.Vector3()).y;
         this.robotTemplate = {
           scene: gltf.scene,
           idleClip: gltf.animations.find((clip) => clip.name === 'Idle') ?? null,
           walkingClip: gltf.animations.find((clip) => clip.name === 'Walking') ?? null,
+          nativeHeight: measuredHeight > 0.5 ? measuredHeight : ROBOT_NATIVE_HEIGHT_FALLBACK,
         };
       },
       undefined,
@@ -548,9 +622,17 @@ export class GameRenderer {
     return { root: this.createFallbackModel(player), kind: 'fallback' };
   }
 
+  private sanitizeRobotModel(model: THREE.Group) {
+    model.traverse((object) => {
+      if (object.name === 'Hand.R' || object.name === 'Hand.L') {
+        object.visible = false;
+      }
+    });
+  }
+
   private createRobotModel(): THREE.Group {
     const model = this.robotTemplate?.scene.clone(true) ?? new THREE.Group();
-    model.scale.setScalar(1);
+    this.sanitizeRobotModel(model);
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.castShadow = true;
@@ -559,7 +641,19 @@ export class GameRenderer {
         object.material = cloneMaterial(object.material);
       }
     });
+    this.fitRobotToPlayerHeight(model);
     return model;
+  }
+
+  private fitRobotToPlayerHeight(model: THREE.Group) {
+    const targetHeight = this.rules?.player_height ?? 4.5;
+    const nativeHeight = this.robotTemplate?.nativeHeight ?? ROBOT_NATIVE_HEIGHT_FALLBACK;
+    const scale = targetHeight / Math.max(nativeHeight, 0.001);
+    model.scale.setScalar(scale);
+    model.updateMatrixWorld(true);
+    const armature = model.getObjectByName('RobotArmature') ?? model;
+    const bounds = new THREE.Box3().setFromObject(armature);
+    model.position.y -= bounds.min.y;
   }
 
   private createFallbackModel(player: PlayerSnapshot): THREE.Group {
@@ -588,14 +682,6 @@ export class GameRenderer {
     head.position.y = height - 0.42;
     head.castShadow = true;
     group.add(head);
-
-    const barrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.08, 1.8, 8),
-      new THREE.MeshBasicMaterial({ color: 0x1f2528 }),
-    );
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, height * 0.73, halfWidth + 0.8);
-    group.add(barrel);
 
     const feet = new THREE.Mesh(
       new THREE.BoxGeometry(halfWidth * 2.1, 0.15, halfWidth * 1.7),
@@ -628,7 +714,8 @@ export class GameRenderer {
     if (visual.modelKind !== 'robot' || !this.robotTemplate) {
       return;
     }
-    const mixer = new THREE.AnimationMixer(visual.modelRoot);
+    const animationRoot = visual.modelRoot.getObjectByName('RobotArmature') ?? visual.modelRoot;
+    const mixer = new THREE.AnimationMixer(animationRoot);
     mixer.timeScale = ROBOT_ANIMATION_SPEED;
     const idleAction = this.robotTemplate.idleClip ? mixer.clipAction(this.robotTemplate.idleClip) : null;
     const walkingAction = this.robotTemplate.walkingClip ? mixer.clipAction(this.robotTemplate.walkingClip) : null;
