@@ -332,7 +332,7 @@ export class GameRenderer {
   private updateViewModel(local: PredictionState | null, weapon: number, scoped: boolean) {
     const alive = Boolean(local?.alive);
     this.viewModelRoot.visible = alive;
-    this.rifleViewModel.visible = alive && weapon === WEAPON_RIFLE && !scoped;
+    this.rifleViewModel.visible = alive && weapon === WEAPON_RIFLE;
     this.laserViewModel.visible = alive && weapon === WEAPON_LASER;
   }
 
@@ -513,7 +513,7 @@ export class GameRenderer {
     visual.weaponRoot.rotation.x = 0;
     visual.weaponRoot.rotation.y = Math.PI;
     visual.weaponRoot.visible = player.alive;
-    visual.rifleWeapon.visible = player.alive && player.weapon === WEAPON_RIFLE && !player.scoped;
+    visual.rifleWeapon.visible = player.alive && player.weapon === WEAPON_RIFLE;
     visual.laserWeapon.visible = player.alive && player.weapon === WEAPON_LASER;
   }
 
