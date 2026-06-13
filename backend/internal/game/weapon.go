@@ -62,7 +62,7 @@ var weaponCatalog = []WeaponDef{
 		Color: 0xffd36b, Sound: "shot", ViewModel: "rifle",
 	},
 	{
-		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: LaserUnlockStreak,
+		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: 6,
 		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
 		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: LaserRange, GravityScale: 0,

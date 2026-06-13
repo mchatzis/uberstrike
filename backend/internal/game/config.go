@@ -37,8 +37,7 @@ const (
 	WeaponCannon uint8 = 3
 	WeaponCount        = 4
 
-	LaserUnlockStreak = 3
-	LaserRange        = float32(600)
+	LaserRange = float32(600)
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25
