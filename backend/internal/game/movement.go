@@ -4,6 +4,10 @@ import "math"
 
 const airControl = float32(6)
 
+// moveAccel is ground acceleration (units/sec^2) toward the input target velocity.
+// Must match MOVE_ACCEL in the client's movement.ts so prediction and authority agree.
+const moveAccel = float32(240)
+
 func stepPlayer(p *Player, arena Arena, dt float32) {
 	if !p.Alive {
 		return
@@ -68,6 +72,18 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 			vx = p.Vel.X
 			vz = p.Vel.Z
 		}
+	} else {
+		maxDelta := moveAccel * dt
+		ddx := vx - p.Vel.X
+		ddz := vz - p.Vel.Z
+		deltaMag := float32(math.Sqrt(float64(ddx*ddx + ddz*ddz)))
+		if deltaMag > maxDelta && deltaMag > 0 {
+			scale := maxDelta / deltaMag
+			ddx *= scale
+			ddz *= scale
+		}
+		vx = p.Vel.X + ddx
+		vz = p.Vel.Z + ddz
 	}
 
 	vy := p.Vel.Y - Gravity*dt

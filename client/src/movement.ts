@@ -2,6 +2,11 @@ import type { Arena, PlayerInput, PlayerSnapshot, Rules, Vec3 } from './protocol
 import { cloneVec3, clamp, distanceSquared, lerpVec3, vec3 } from './vector';
 
 const AIR_CONTROL = 6;
+// Ground acceleration (units/sec^2) toward the input target velocity. Higher =
+// snappier / closer to instant; lower = weightier. Must match moveAccel in the
+// server's movement.go. Bounding the per-tick velocity change is what smooths the
+// reconciliation tug on hard direction reversals.
+const MOVE_ACCEL = 240;
 
 export interface PredictionState {
   position: Vec3;
@@ -111,6 +116,18 @@ export const stepPrediction = (
       vx = state.velocity.x;
       vz = state.velocity.z;
     }
+  } else {
+    const maxDelta = MOVE_ACCEL * dt;
+    let ddx = vx - state.velocity.x;
+    let ddz = vz - state.velocity.z;
+    const deltaMag = Math.sqrt(ddx * ddx + ddz * ddz);
+    if (deltaMag > maxDelta && deltaMag > 0) {
+      const scale = maxDelta / deltaMag;
+      ddx *= scale;
+      ddz *= scale;
+    }
+    vx = state.velocity.x + ddx;
+    vz = state.velocity.z + ddz;
   }
 
   let vy = state.velocity.y - rules.gravity * dt;
