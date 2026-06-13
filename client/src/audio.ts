@@ -1,7 +1,8 @@
-type SoundName = 'shot' | 'impact' | 'headshot' | 'damage' | 'steps';
+type SoundName = 'shot' | 'laser' | 'impact' | 'headshot' | 'damage' | 'steps';
 
 const soundFiles: Record<SoundName, string> = {
   shot: '/sounds/sniper.mp3',
+  laser: '/sounds/laser.mp3',
   impact: '/sounds/impact.mp3',
   headshot: '/sounds/headshot.mp3',
   damage: '/sounds/damage.mp3',
@@ -10,6 +11,7 @@ const soundFiles: Record<SoundName, string> = {
 
 const volumes: Record<SoundName, number> = {
   shot: 0.22,
+  laser: 0.3,
   impact: 0.28,
   headshot: 0.55,
   damage: 0.5,

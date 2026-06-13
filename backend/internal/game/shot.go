@@ -178,9 +178,11 @@ func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, result Shot
 	target.Alive = false
 	target.Vel = Vec3{}
 	target.Deaths++
+	target.Streak = 0
 	target.RespawnAt = r.Time + RespawnDelay
 
 	shooter.Kills++
+	shooter.Streak++
 	if result == ShotHitHead {
 		shooter.Score += HeadKillScore
 		outcome.scoreAwarded = HeadKillScore
@@ -200,6 +202,7 @@ func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, result Shot
 			RespawnAt:    target.RespawnAt,
 			ScoreAwarded: outcome.scoreAwarded,
 			KillerScore:  shooter.Score,
+			KillerStreak: shooter.Streak,
 		},
 	})
 	return outcome

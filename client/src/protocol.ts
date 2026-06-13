@@ -58,6 +58,7 @@ export interface Rules {
   reload_delay: number;
   history_seconds: number;
   max_rewind_seconds: number;
+  laser_unlock_streak: number;
   available_avatars: AvatarId[];
 }
 
@@ -70,6 +71,7 @@ export interface PlayerInput {
   scoped: boolean;
   yaw: number;
   pitch: number;
+  weapon: number;
   sequence: number;
 }
 
@@ -90,6 +92,8 @@ export interface PlayerSnapshot {
   score: number;
   kills: number;
   deaths: number;
+  streak: number;
+  weapon: number;
   sequence: number;
   is_bot: boolean;
 }
@@ -102,6 +106,7 @@ export interface ShotSnapshot {
   position: Vec3;
   fired_at: number;
   max_age: number;
+  weapon: number;
 }
 
 export interface Snapshot {
@@ -129,6 +134,7 @@ export interface ShotFiredEvent {
   origin: Vec3;
   velocity: Vec3;
   fired_at: number;
+  weapon: number;
 }
 
 export type ShotResult = 'hit_head' | 'hit_body' | 'hit_world' | 'expired' | 'rejected' | string;
@@ -158,6 +164,7 @@ export interface PlayerDiedEvent {
   respawn_at: number;
   score_awarded: number;
   killer_score: number;
+  killer_streak: number;
 }
 
 export interface PlayerRespawnedEvent {

@@ -186,29 +186,39 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		}
 	}
 	origin := originPos.Add(Vec3{Y: EyeHeight})
-	velocity := DirectionFromAngles(player.Input.Yaw, player.Input.Pitch).Mul(BulletSpeed)
+	direction := DirectionFromAngles(player.Input.Yaw, player.Input.Pitch)
+	weapon := effectiveWeapon(player)
+	velocity := direction.Mul(BulletSpeed)
+	shotID := r.nextShot
+	r.nextShot++
+	player.LastShotAt = r.Time
+
 	shot := &Shot{
-		ID:       r.nextShot,
+		ID:       shotID,
 		Shooter:  id,
 		Origin:   origin,
 		Velocity: velocity,
 		FiredAt:  fireTime,
 		LastTime: fireTime,
 		MaxAge:   ShotMaxAge,
+		Weapon:   weapon,
 	}
-	r.nextShot++
-	player.LastShotAt = r.Time
-	r.shots[shot.ID] = shot
 	r.events = append(r.events, Event{
 		Type:      "shot_fired",
 		Time:      r.Time,
-		ShotFired: &ShotFiredEvent{ShotID: shot.ID, Shooter: id, Origin: origin, Velocity: velocity, FiredAt: fireTime},
+		ShotFired: &ShotFiredEvent{ShotID: shotID, Shooter: id, Origin: origin, Velocity: velocity, FiredAt: fireTime, Weapon: weapon},
 	})
 
+	if weapon == WeaponLaser {
+		r.resolveLaser(shot, origin, direction, fireTime)
+		return ShootOutcome{ShotID: shotID, Accepted: true}
+	}
+
+	r.shots[shotID] = shot
 	if fireTime < r.Time {
 		r.advanceShot(shot, r.Time)
 	}
-	return ShootOutcome{ShotID: shot.ID, Accepted: true}
+	return ShootOutcome{ShotID: shotID, Accepted: true}
 }
 
 func (r *Room) recordShotRejected(id PlayerID, reason ShotRejectReason, position Vec3, reloadReadyAt float64) {
@@ -407,6 +417,8 @@ func snapshotPlayer(p *Player) PlayerSnapshot {
 		Score:         p.Score,
 		Kills:         p.Kills,
 		Deaths:        p.Deaths,
+		Streak:        p.Streak,
+		Weapon:        effectiveWeapon(p),
 		Sequence:      p.Input.Sequence,
 		IsBot:         p.IsBot,
 	}
@@ -421,6 +433,7 @@ func snapshotShot(shot *Shot, roomTime float64) ShotSnapshot {
 		Position: shotPosition(shot, roomTime),
 		FiredAt:  shot.FiredAt,
 		MaxAge:   shot.MaxAge,
+		Weapon:   shot.Weapon,
 	}
 }
 
@@ -583,6 +596,9 @@ func sanitizeInput(input PlayerInput, previous PlayerInput) PlayerInput {
 	}
 	input.Yaw = normalizeAngle(input.Yaw)
 	input.Pitch = clamp(input.Pitch, -math.Pi/2, math.Pi/2)
+	if input.Weapon > WeaponLaser {
+		input.Weapon = WeaponRifle
+	}
 	return input
 }
 

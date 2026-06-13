@@ -34,6 +34,7 @@ export class Hud {
   private readonly roundTime: HTMLElement;
   private readonly reloadStatus: HTMLElement;
   private readonly respawnStatus: HTMLElement;
+  private readonly weaponStatus: HTMLElement;
   private readonly scoreboardBody: HTMLElement;
   private readonly messages: HTMLElement;
   private readonly debugOverlay: HTMLElement;
@@ -82,6 +83,7 @@ export class Hud {
             <div id="health-track"><div id="health-fill"></div></div>
             <div class="status-line"><span>Reload</span><strong id="reload-status">--</strong></div>
             <div class="status-line"><span>Respawn</span><strong id="respawn-status">--</strong></div>
+            <div class="status-line"><span>Weapon</span><strong id="weapon-status">Rifle</strong></div>
           </section>
 
           <section id="round-panel" class="hud-panel">
@@ -105,6 +107,7 @@ export class Hud {
     this.roundTime = this.required('round-time');
     this.reloadStatus = this.required('reload-status');
     this.respawnStatus = this.required('respawn-status');
+    this.weaponStatus = this.required('weapon-status');
     this.scoreboardBody = this.required('scoreboard-body');
     this.messages = this.required('messages');
     this.debugOverlay = this.required('debug-overlay');
@@ -147,6 +150,11 @@ export class Hud {
   setScoped(scoped: boolean) {
     this.elements().scopeOverlay.classList.toggle('visible', scoped);
     this.elements().crosshair.classList.toggle('scoped', scoped);
+  }
+
+  setWeapon(label: string, laserAvailable: boolean) {
+    this.weaponStatus.textContent = label;
+    this.weaponStatus.classList.toggle('laser', laserAvailable);
   }
 
   flashDamage() {

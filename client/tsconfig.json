@@ -6,6 +6,12 @@
     "types": ["vite/client"],
     "skipLibCheck": true,
 
+    /* three ships no `types` export condition, so map its imports to @types/three. */
+    "paths": {
+      "three": ["./node_modules/@types/three"],
+      "three/examples/jsm/*": ["./node_modules/@types/three/examples/jsm/*"]
+    },
+
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

@@ -9,7 +9,7 @@ const (
 	MaxPlayers   = 10
 	RoundSeconds = 5 * 60
 
-	MoveSpeed = float32(10)
+	MoveSpeed = float32(14)
 	JumpSpeed = float32(36)
 	Gravity   = float32(39.2)
 
@@ -30,6 +30,12 @@ const (
 	BulletSpeed = float32(350)
 	ShotMaxAge  = 3.0
 	ReloadDelay = 2.7
+
+	WeaponRifle uint8 = 0
+	WeaponLaser uint8 = 1
+
+	LaserUnlockStreak = 3
+	LaserRange        = float32(600)
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25
@@ -74,6 +80,8 @@ func CurrentRules() Rules {
 
 		HistorySeconds:   HistorySeconds,
 		MaxRewindSeconds: MaxRewindSeconds,
+
+		LaserUnlockStreak: LaserUnlockStreak,
 
 		AvailableAvatars: append([]AvatarID(nil), AvailableAvatars...),
 	}

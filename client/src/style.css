@@ -173,6 +173,11 @@ select {
   font-size: 13px;
 }
 
+#weapon-status.laser {
+  color: #c98bff;
+  text-shadow: 0 0 8px rgba(180, 76, 255, 0.7);
+}
+
 #health-track {
   height: 8px;
   margin: 6px 0 7px;

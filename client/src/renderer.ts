@@ -38,6 +38,17 @@ interface FlashVisual {
   duration: number;
 }
 
+interface BeamVisual {
+  mesh: THREE.Mesh;
+  core: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  coreMaterial: THREE.MeshBasicMaterial;
+  bornAt: number;
+  duration: number;
+}
+
+const LASER_COLOR = 0xb44cff;
+
 interface RobotTemplate {
   scene: THREE.Group;
   idleClip: THREE.AnimationClip | null;
@@ -69,6 +80,7 @@ export class GameRenderer {
   private readonly shotVisuals = new Map<number, ShotVisual>();
   private readonly impacts: ImpactVisual[] = [];
   private readonly flashes: FlashVisual[] = [];
+  private readonly beams: BeamVisual[] = [];
   private readonly labelLayer: HTMLElement;
   private robotTemplate: RobotTemplate | null = null;
   private arenaFog: Arena['fog'] | null = null;
@@ -121,10 +133,6 @@ export class GameRenderer {
     floor.receiveShadow = true;
     floor.position.set(boundsCenter.x, arena.bounds.min.y, boundsCenter.z);
     this.arenaGroup.add(floor);
-
-    const grid = new THREE.GridHelper(boundsSize.x, 36, 0xdde6e8, 0x687277);
-    grid.position.set(boundsCenter.x, arena.bounds.min.y + 0.03, boundsCenter.z);
-    this.arenaGroup.add(grid);
 
     const boundsHelper = new THREE.Box3Helper(
       new THREE.Box3(
@@ -222,6 +230,46 @@ export class GameRenderer {
     const line = new THREE.Line(geometry, material);
     this.effectsGroup.add(line);
     this.flashes.push({ line, material, bornAt: performance.now() / 1000, duration: 0.16 });
+  }
+
+  addLaserBeam(origin: Vec3, end: Vec3) {
+    const start = new THREE.Vector3(origin.x, origin.y, origin.z);
+    const finish = new THREE.Vector3(end.x, end.y, end.z);
+    const delta = finish.clone().sub(start);
+    const length = delta.length();
+    if (length < 0.001) {
+      return;
+    }
+    const orientation = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      delta.clone().normalize(),
+    );
+    const midpoint = start.clone().addScaledVector(delta, 0.5);
+
+    const material = new THREE.MeshBasicMaterial({
+      color: LASER_COLOR,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, length, 12, 1, true), material);
+    glow.position.copy(midpoint);
+    glow.quaternion.copy(orientation);
+
+    const coreMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf3e6ff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, length, 8), coreMaterial);
+    core.position.copy(midpoint);
+    core.quaternion.copy(orientation);
+
+    this.effectsGroup.add(glow, core);
+    this.beams.push({ mesh: glow, core, material, coreMaterial, bornAt: performance.now() / 1000, duration: 0.26 });
   }
 
   private updateCamera(local: PredictionState | null, scoped: boolean) {
@@ -600,6 +648,21 @@ export class GameRenderer {
         flash.line.geometry.dispose();
         flash.material.dispose();
         this.flashes.splice(index, 1);
+      }
+    }
+
+    for (let index = this.beams.length - 1; index >= 0; index -= 1) {
+      const beam = this.beams[index];
+      const alpha = Math.max(0, 1 - (localNow - beam.bornAt) / beam.duration);
+      beam.material.opacity = alpha * 0.45;
+      beam.coreMaterial.opacity = alpha * 0.95;
+      if (alpha <= 0) {
+        this.effectsGroup.remove(beam.mesh, beam.core);
+        beam.mesh.geometry.dispose();
+        beam.core.geometry.dispose();
+        beam.material.dispose();
+        beam.coreMaterial.dispose();
+        this.beams.splice(index, 1);
       }
     }
 

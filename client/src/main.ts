@@ -2,7 +2,7 @@ import './style.css';
 import { AudioBus } from './audio';
 import { defaultSocketUrl, GameConnection, normalizeSocketUrl, nowSeconds } from './network';
 import { blendPredictionCorrection, predictionFromSnapshot, stepPrediction, type PredictionState } from './movement';
-import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnapshot, Rules, Snapshot } from './protocol';
+import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnapshot, Rules, Snapshot, Vec3 } from './protocol';
 import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
 import { Hud } from './ui';
@@ -18,6 +18,9 @@ const ui = hud.elements();
 const renderer = new GameRenderer(ui.viewport, ui.labelLayer);
 const audio = new AudioBus();
 const snapshots = new SnapshotStore();
+
+const WEAPON_RIFLE = 0;
+const WEAPON_LASER = 1;
 
 let arena: Arena | undefined;
 let rules: Rules | undefined;
@@ -36,6 +39,8 @@ let snapshotAgeSamples: TimedMetric[] = [];
 let pointerLocked = false;
 let softFocused = false;
 let jumpBufferedUntil = 0;
+let selectedWeapon = WEAPON_RIFLE;
+const laserShotOrigins = new Map<number, Vec3>();
 
 const JUMP_BUFFER_SECONDS = 0.14;
 const MIN_INTERPOLATION_DELAY = 0.12;
@@ -186,6 +191,11 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     return;
   }
+  if (event.code === 'KeyQ' || event.code === 'KeyE') {
+    cycleWeapon(event.code === 'KeyE' ? 1 : -1);
+    event.preventDefault();
+    return;
+  }
   setKey(event.code, true);
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) {
     event.preventDefault();
@@ -225,6 +235,8 @@ function handleJoined(message: JoinedMessage) {
   sequence = 0;
   inputAccumulator = 0;
   pendingInputs = [];
+  selectedWeapon = WEAPON_RIFLE;
+  laserShotOrigins.clear();
   interpolationDelay = 0.16;
   snapshotAgeSamples = [];
   lastSnapshotMetricAt = 0;
@@ -273,9 +285,14 @@ function handleEvents(events: GameEvent[]) {
         break;
       case 'shot_fired':
         if (event.shot_fired) {
-          const localShot = event.shot_fired.shooter === localPlayerId;
-          renderer.addShotFlash(event.shot_fired.origin, event.shot_fired.velocity, localShot);
-          audio.play('shot');
+          const fired = event.shot_fired;
+          if (fired.weapon === WEAPON_LASER) {
+            laserShotOrigins.set(fired.shot_id, fired.origin);
+            audio.play('laser');
+          } else {
+            renderer.addShotFlash(fired.origin, fired.velocity, fired.shooter === localPlayerId);
+            audio.play('shot');
+          }
         }
         break;
       case 'shot_resolved':
@@ -315,6 +332,12 @@ function handleShotResolved(event: GameEvent) {
     return;
   }
 
+  const laserOrigin = laserShotOrigins.get(resolved.shot_id);
+  if (laserOrigin) {
+    laserShotOrigins.delete(resolved.shot_id);
+    renderer.addLaserBeam(laserOrigin, resolved.position);
+  }
+
   if (resolved.result === 'hit_head' || resolved.result === 'hit_body' || resolved.result === 'hit_world') {
     const kind = resolved.result === 'hit_head' ? 'head' : resolved.result === 'hit_body' ? 'body' : 'world';
     renderer.addImpact(resolved.position, kind);
@@ -350,6 +373,9 @@ function handlePlayerDied(event: GameEvent) {
   }
   if (died.killer === localPlayerId) {
     hud.message(`Eliminated ${nameFor(died.player)} +${died.score_awarded}`, 'good');
+    if (rules && died.killer_streak === rules.laser_unlock_streak) {
+      hud.message('Laser unlocked! Press Q / E to switch', 'good');
+    }
   }
 }
 
@@ -360,6 +386,9 @@ function frame() {
   lastFrame = now;
 
   if (joined && arena && rules) {
+    if (selectedWeapon === WEAPON_LASER && !laserAvailable()) {
+      selectedWeapon = WEAPON_RIFLE;
+    }
     const local = snapshots.localPlayer(localPlayerId);
     if (local?.alive) {
       if (!prediction) {
@@ -437,6 +466,33 @@ function renderPrediction(): PredictionState | null {
   };
 }
 
+function laserAvailable(): boolean {
+  const local = snapshots.localPlayer(localPlayerId);
+  if (!local?.alive || !rules) {
+    return false;
+  }
+  return local.streak >= rules.laser_unlock_streak;
+}
+
+function availableWeapons(): number[] {
+  return laserAvailable() ? [WEAPON_RIFLE, WEAPON_LASER] : [WEAPON_RIFLE];
+}
+
+function cycleWeapon(direction: number) {
+  const weapons = availableWeapons();
+  const currentIndex = Math.max(0, weapons.indexOf(selectedWeapon));
+  const next = weapons[(currentIndex + direction + weapons.length) % weapons.length];
+  if (next === selectedWeapon) {
+    return;
+  }
+  selectedWeapon = next;
+  hud.message(next === WEAPON_LASER ? 'Laser equipped' : 'Rifle equipped', 'good');
+}
+
+function weaponLabel(weapon: number): string {
+  return weapon === WEAPON_LASER ? 'Laser' : 'Rifle';
+}
+
 function currentInput(inputSequence: number): PlayerInput {
   return {
     forward: keys.forward,
@@ -447,6 +503,7 @@ function currentInput(inputSequence: number): PlayerInput {
     scoped: joined && inputFocused() && aim.scoped,
     yaw: aim.yaw,
     pitch: aim.pitch,
+    weapon: selectedWeapon,
     sequence: inputSequence,
   };
 }
@@ -606,6 +663,7 @@ function updateHud() {
     snapshotAgeMax: snapshotAgeMax(),
     interpolationDelay,
   });
+  hud.setWeapon(weaponLabel(selectedWeapon), laserAvailable());
 }
 
 function nameFor(playerId: PlayerId | undefined): string {

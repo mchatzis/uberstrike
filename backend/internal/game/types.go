@@ -31,6 +31,7 @@ type PlayerInput struct {
 	Scoped   bool    `json:"scoped"`
 	Yaw      float32 `json:"yaw"`
 	Pitch    float32 `json:"pitch"`
+	Weapon   uint8   `json:"weapon"`
 	Sequence uint32  `json:"sequence"`
 }
 
@@ -63,6 +64,7 @@ type Player struct {
 	Score      int
 	Kills      int
 	Deaths     int
+	Streak     int
 	LastShotAt float64
 	RespawnAt  float64
 	IsBot      bool
@@ -86,6 +88,7 @@ type Shot struct {
 	FiredAt  float64
 	LastTime float64
 	MaxAge   float64
+	Weapon   uint8
 	Resolved bool
 }
 
@@ -142,6 +145,8 @@ type PlayerSnapshot struct {
 	Score         int      `json:"score"`
 	Kills         int      `json:"kills"`
 	Deaths        int      `json:"deaths"`
+	Streak        int      `json:"streak"`
+	Weapon        uint8    `json:"weapon"`
 	Sequence      uint32   `json:"sequence"`
 	IsBot         bool     `json:"is_bot"`
 }
@@ -210,6 +215,8 @@ type Rules struct {
 	HistorySeconds   float64 `json:"history_seconds"`
 	MaxRewindSeconds float64 `json:"max_rewind_seconds"`
 
+	LaserUnlockStreak int `json:"laser_unlock_streak"`
+
 	AvailableAvatars []AvatarID `json:"available_avatars"`
 }
 
@@ -262,6 +269,7 @@ type ShotSnapshot struct {
 	Position Vec3     `json:"position"`
 	FiredAt  float64  `json:"fired_at"`
 	MaxAge   float64  `json:"max_age"`
+	Weapon   uint8    `json:"weapon"`
 }
 
 type ShotFiredEvent struct {
@@ -270,6 +278,7 @@ type ShotFiredEvent struct {
 	Origin   Vec3     `json:"origin"`
 	Velocity Vec3     `json:"velocity"`
 	FiredAt  float64  `json:"fired_at"`
+	Weapon   uint8    `json:"weapon"`
 }
 
 type ShotResolvedEvent struct {
@@ -297,6 +306,7 @@ type PlayerDiedEvent struct {
 	RespawnAt    float64    `json:"respawn_at"`
 	ScoreAwarded int        `json:"score_awarded"`
 	KillerScore  int        `json:"killer_score"`
+	KillerStreak int        `json:"killer_streak"`
 }
 
 type PlayerRespawnedEvent struct {
