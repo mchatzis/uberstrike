@@ -3,8 +3,9 @@ package game
 import "math"
 
 const (
-	movingBotID     PlayerID = 1_000_001
-	stationaryBotID PlayerID = 1_000_002
+	movingBotID           PlayerID = 1_000_001
+	stationaryBotID       PlayerID = 1_000_002
+	movingBotTurnInterval          = 5.0
 )
 
 func (r *Room) manageBots() {
@@ -67,7 +68,7 @@ func (r *Room) updateBots() {
 			if r.Time >= player.BotNextAt {
 				player.Yaw += float32(math.Pi / 2)
 				player.Input = PlayerInput{Forward: true, Yaw: player.Yaw}
-				player.BotNextAt = r.Time + 1.5
+				player.BotNextAt = r.Time + movingBotTurnInterval
 			}
 			if player.Pos.X < r.Arena.Bounds.Min.X+10 || player.Pos.X > r.Arena.Bounds.Max.X-10 ||
 				player.Pos.Z < r.Arena.Bounds.Min.Z+10 || player.Pos.Z > r.Arena.Bounds.Max.Z-10 {

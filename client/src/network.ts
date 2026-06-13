@@ -6,6 +6,9 @@ export interface ConnectionDebug {
   state: ConnectionState;
   url: string;
   rttMs: number | null;
+  rttAvgMs: number | null;
+  rttMaxMs: number | null;
+  rttJitterMs: number | null;
   clockOffset: number | null;
   calibrated: boolean;
   lastError: string;
@@ -22,6 +25,9 @@ export interface GameConnectionCallbacks {
 }
 
 export const nowSeconds = () => performance.now() / 1000;
+
+const PING_INTERVAL_MS = 1000;
+const MAX_RTT_SAMPLES = 30;
 
 export const defaultSocketUrl = (): string => {
   const query = new URLSearchParams(window.location.search);
@@ -59,11 +65,15 @@ const withSocketPath = (value: string): string => (value.endsWith('/socket') ? v
 export class GameConnection {
   private socket: WebSocket | undefined;
   private pingTimer = 0;
+  private readonly rttSamples: number[] = [];
   private readonly callbacks: GameConnectionCallbacks;
   private debug: ConnectionDebug = {
     state: 'idle',
     url: '',
     rttMs: null,
+    rttAvgMs: null,
+    rttMaxMs: null,
+    rttJitterMs: null,
     clockOffset: null,
     calibrated: false,
     lastError: '',
@@ -88,11 +98,15 @@ export class GameConnection {
       url: normalizedUrl,
       lastError: '',
       rttMs: null,
+      rttAvgMs: null,
+      rttMaxMs: null,
+      rttJitterMs: null,
       clockOffset: null,
       calibrated: false,
       lastInputAck: 0,
       lastShotAck: 0,
     };
+    this.rttSamples.length = 0;
     this.callbacks.onStateChange();
 
     const socket = new WebSocket(normalizedUrl);
@@ -103,7 +117,7 @@ export class GameConnection {
       this.callbacks.onStateChange();
       this.send({ type: 'join', name, avatar_id: avatarId });
       this.sendPing();
-      this.pingTimer = window.setInterval(() => this.sendPing(), 2000);
+      this.pingTimer = window.setInterval(() => this.sendPing(), PING_INTERVAL_MS);
     });
 
     socket.addEventListener('message', (event) => this.handleMessage(event.data));
@@ -212,9 +226,26 @@ export class GameConnection {
     const receivedAt = nowSeconds();
     const rtt = Math.max(0, receivedAt - message.client_time);
     this.debug.rttMs = rtt * 1000;
+    this.recordRtt(this.debug.rttMs);
     this.debug.clockOffset = message.server_time - (message.client_time + rtt * 0.5);
     this.debug.calibrated = true;
     this.callbacks.onStateChange();
+  }
+
+  private recordRtt(rttMs: number) {
+    this.rttSamples.push(rttMs);
+    if (this.rttSamples.length > MAX_RTT_SAMPLES) {
+      this.rttSamples.splice(0, this.rttSamples.length - MAX_RTT_SAMPLES);
+    }
+    const sum = this.rttSamples.reduce((total, sample) => total + sample, 0);
+    const average = sum / this.rttSamples.length;
+    const max = Math.max(...this.rttSamples);
+    const variance =
+      this.rttSamples.reduce((total, sample) => total + (sample - average) * (sample - average), 0) /
+      this.rttSamples.length;
+    this.debug.rttAvgMs = average;
+    this.debug.rttMaxMs = max;
+    this.debug.rttJitterMs = Math.sqrt(variance);
   }
 
   private sendPing() {

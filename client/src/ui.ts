@@ -8,6 +8,9 @@ interface HudData {
   snapshot: Snapshot | undefined;
   serverNow: number | null;
   snapshotAge: number | null;
+  snapshotAgeAvg: number | null;
+  snapshotAgeMax: number | null;
+  interpolationDelay: number;
 }
 
 export interface UiElements {
@@ -205,13 +208,22 @@ export class Hud {
     const players = data.snapshot?.players.length ?? 0;
     const activeShots = data.snapshot?.active_shots ?? 0;
     const offset = debug.clockOffset === null ? '--' : `${debug.clockOffset.toFixed(3)}s`;
-    const rtt = debug.rttMs === null ? '--' : `${Math.round(debug.rttMs)}ms`;
-    const age = data.snapshotAge === null ? '--' : `${Math.max(0, data.snapshotAge * 1000).toFixed(0)}ms`;
+    const rtt = formatMs(debug.rttMs);
+    const rttAvg = formatMs(debug.rttAvgMs);
+    const rttMax = formatMs(debug.rttMaxMs);
+    const jitter = formatMs(debug.rttJitterMs);
+    const age = formatSecondsAsMs(data.snapshotAge);
+    const ageAvg = formatSecondsAsMs(data.snapshotAgeAvg);
+    const ageMax = formatSecondsAsMs(data.snapshotAgeMax);
+    const interpolation = formatSecondsAsMs(data.interpolationDelay);
     this.debugOverlay.textContent = [
       `conn ${debug.state}`,
-      `rtt ${rtt}`,
+      `rtt ${rtt} avg ${rttAvg}`,
+      `rtt max ${rttMax} jitter ${jitter}`,
       `offset ${offset}`,
-      `snapshot ${age}`,
+      `snapshot ${age} avg ${ageAvg}`,
+      `snapshot max ${ageMax}`,
+      `render delay ${interpolation}`,
       `local ${data.localPlayerId ?? '--'}`,
       `players ${players}`,
       `shots ${activeShots}`,
@@ -254,5 +266,10 @@ const formatTime = (seconds: number): string => {
   const remainder = safe % 60;
   return `${minutes}:${remainder.toString().padStart(2, '0')}`;
 };
+
+const formatMs = (milliseconds: number | null): string => (milliseconds === null ? '--' : `${Math.round(milliseconds)}ms`);
+
+const formatSecondsAsMs = (seconds: number | null): string =>
+  seconds === null ? '--' : `${Math.max(0, seconds * 1000).toFixed(0)}ms`;
 
 const randomName = () => `Sniper${Math.floor(100 + Math.random() * 900)}`;

@@ -132,7 +132,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 			arena := s.runtime.Arena()
 			rules := game.CurrentRules()
 			sendBestEffort(outbound, serverMessage{Type: "joined", PlayerID: outcome.PlayerID, Snapshot: &snapshot, Arena: &arena, Rules: &rules, ServerTime: s.runtime.ServerTime(ctx)})
-			go forwardStream(ctx, stream, outbound, cancel)
+			go forwardStream(ctx, stream, outbound)
 		case "input":
 			if playerID == 0 {
 				sendError(outbound, "join_required", "join required")
@@ -209,7 +209,7 @@ func writeSocket(ctx context.Context, conn *websocket.Conn, outbound <-chan serv
 	}
 }
 
-func forwardStream(ctx context.Context, stream <-chan game.StreamMessage, outbound chan<- serverMessage, cancel context.CancelFunc) {
+func forwardStream(ctx context.Context, stream <-chan game.StreamMessage, outbound chan<- serverMessage) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -221,15 +221,9 @@ func forwardStream(ctx context.Context, stream <-chan game.StreamMessage, outbou
 			switch message.Type {
 			case "snapshot":
 				snapshot := message.Snapshot
-				if !sendBestEffort(outbound, serverMessage{Type: "snapshot", Snapshot: &snapshot}) {
-					cancel()
-					return
-				}
+				sendBestEffort(outbound, serverMessage{Type: "snapshot", Snapshot: &snapshot})
 			case "events":
-				if !sendBestEffort(outbound, serverMessage{Type: "events", Events: message.Events}) {
-					cancel()
-					return
-				}
+				sendBestEffort(outbound, serverMessage{Type: "events", Events: message.Events})
 			}
 		}
 	}

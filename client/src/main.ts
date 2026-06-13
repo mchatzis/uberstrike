@@ -29,6 +29,8 @@ let lastFrame = nowSeconds();
 let inputAccumulator = 0;
 let pendingInputs: PendingInput[] = [];
 let interpolationDelay = 0.16;
+let lastSnapshotMetricAt = 0;
+let snapshotAgeSamples: TimedMetric[] = [];
 let pointerLocked = false;
 let softFocused = false;
 let jumpBufferedUntil = 0;
@@ -39,9 +41,16 @@ const MAX_INTERPOLATION_DELAY = 0.28;
 const INTERPOLATION_DELAY_PADDING = 0.04;
 const MAX_REPLAY_SECONDS = 0.6;
 const MAX_PENDING_INPUTS = 180;
+const SNAPSHOT_METRIC_INTERVAL = 0.25;
+const SNAPSHOT_METRIC_WINDOW = 12;
 
 interface PendingInput {
   input: PlayerInput;
+}
+
+interface TimedMetric {
+  time: number;
+  value: number;
 }
 
 const keys = {
@@ -88,6 +97,8 @@ ui.joinForm.addEventListener('submit', (event) => {
   localPlayerId = undefined;
   prediction = null;
   pendingInputs = [];
+  snapshotAgeSamples = [];
+  lastSnapshotMetricAt = 0;
   snapshots.reset();
   connection.join(socketUrl, playerName, avatarId);
 });
@@ -212,6 +223,8 @@ function handleJoined(message: JoinedMessage) {
   inputAccumulator = 0;
   pendingInputs = [];
   interpolationDelay = 0.16;
+  snapshotAgeSamples = [];
+  lastSnapshotMetricAt = 0;
   snapshots.reset(message.snapshot, nowSeconds());
   const local = snapshots.localPlayer(localPlayerId);
   if (local) {
@@ -366,6 +379,7 @@ function frame() {
   const snapshot = snapshots.latest();
   const serverNow = estimatedServerNow();
   const renderTime = snapshot ? (serverNow ?? snapshot.time) - updateInterpolationDelay(dt, serverNow, snapshot.time) : 0;
+  sampleSnapshotMetrics(now);
   const players = snapshot ? snapshots.interpolatedPlayers(renderTime) : [];
   const scoped = joined && inputFocused() && aim.scoped;
   hud.setScoped(scoped);
@@ -511,6 +525,33 @@ function snapshotAge(): number | null {
   return nowSeconds() - snapshots.latestReceivedAt();
 }
 
+function sampleSnapshotMetrics(now: number) {
+  if (now - lastSnapshotMetricAt < SNAPSHOT_METRIC_INTERVAL) {
+    return;
+  }
+  const age = snapshotAge();
+  lastSnapshotMetricAt = now;
+  if (age === null) {
+    return;
+  }
+  snapshotAgeSamples.push({ time: now, value: age });
+  snapshotAgeSamples = snapshotAgeSamples.filter((sample) => now - sample.time <= SNAPSHOT_METRIC_WINDOW);
+}
+
+function snapshotAgeAverage(): number | null {
+  if (snapshotAgeSamples.length === 0) {
+    return null;
+  }
+  return snapshotAgeSamples.reduce((total, sample) => total + sample.value, 0) / snapshotAgeSamples.length;
+}
+
+function snapshotAgeMax(): number | null {
+  if (snapshotAgeSamples.length === 0) {
+    return null;
+  }
+  return Math.max(...snapshotAgeSamples.map((sample) => sample.value));
+}
+
 function updateHud() {
   hud.update({
     connection: connection.status(),
@@ -519,6 +560,9 @@ function updateHud() {
     snapshot: snapshots.latest(),
     serverNow: estimatedServerNow(),
     snapshotAge: snapshotAge(),
+    snapshotAgeAvg: snapshotAgeAverage(),
+    snapshotAgeMax: snapshotAgeMax(),
+    interpolationDelay,
   });
 }
 
