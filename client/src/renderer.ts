@@ -11,6 +11,7 @@ interface PlayerVisual {
   weaponRoot: THREE.Group;
   rifleWeapon: THREE.Group;
   laserWeapon: THREE.Group;
+  clubWeapon: THREE.Group;
   materials: THREE.Material[];
   mixer: THREE.AnimationMixer | null;
   idleAction: THREE.AnimationAction | null;
@@ -104,6 +105,7 @@ export class GameRenderer {
   private readonly viewModelRoot = new THREE.Group();
   private readonly rifleViewModel: THREE.Group;
   private readonly laserViewModel: THREE.Group;
+  private readonly clubViewModel: THREE.Group;
   private robotTemplate: RobotTemplate | null = null;
   private arenaFog: Arena['fog'] | null = null;
   private rules: Rules | undefined;
@@ -137,7 +139,8 @@ export class GameRenderer {
     this.camera.lookAt(0, 10, 0);
     this.rifleViewModel = this.createRifleViewModel();
     this.laserViewModel = this.createLaserViewModel();
-    this.viewModelRoot.add(this.rifleViewModel, this.laserViewModel);
+    this.clubViewModel = this.createClubViewModel();
+    this.viewModelRoot.add(this.rifleViewModel, this.laserViewModel, this.clubViewModel);
     this.camera.add(this.viewModelRoot);
     this.scene.add(this.camera);
     this.loadRobotTemplate();
@@ -337,6 +340,7 @@ export class GameRenderer {
     this.viewModelRoot.visible = alive;
     this.rifleViewModel.visible = alive && view === 'rifle';
     this.laserViewModel.visible = alive && view === 'laser';
+    this.clubViewModel.visible = alive && view === 'club';
   }
 
   private buildRifleWeapon(): THREE.Group {
@@ -472,19 +476,51 @@ export class GameRenderer {
     return group;
   }
 
+  private buildClubWeapon(): THREE.Group {
+    const group = new THREE.Group();
+    const wood = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.04 });
+
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.16, 8), wood(0x6b4a2f));
+    handle.rotation.x = Math.PI / 2;
+    handle.position.set(0, 0, 0.09);
+    group.add(handle);
+
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), wood(0x5a3d27));
+    knob.position.set(0, 0, 0.18);
+    group.add(knob);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.3, 10), wood(0xc78a4b));
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0, -0.12);
+    group.add(barrel);
+
+    return group;
+  }
+
+  private createClubViewModel(): THREE.Group {
+    const group = this.buildClubWeapon();
+    group.position.set(0.2, -0.2, -0.32);
+    group.rotation.set(-0.5, 0.12, 0.22);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
+  }
+
   private createWorldWeaponRoot(
     anchor: THREE.Object3D,
     modelKind: PlayerVisual['modelKind'],
-  ): { weaponRoot: THREE.Group; rifleWeapon: THREE.Group; laserWeapon: THREE.Group } {
+  ): { weaponRoot: THREE.Group; rifleWeapon: THREE.Group; laserWeapon: THREE.Group; clubWeapon: THREE.Group } {
     const weaponRoot = new THREE.Group();
     const rifleWeapon = this.buildRifleWeapon();
     const laserWeapon = this.buildLaserWeapon();
+    const clubWeapon = this.buildClubWeapon();
     const scale = this.computeWorldWeaponScale();
     rifleWeapon.scale.setScalar(scale);
     laserWeapon.scale.setScalar(scale);
+    clubWeapon.scale.setScalar(scale);
     rifleWeapon.rotation.set(-0.06, 0, 0.02);
     laserWeapon.rotation.set(-0.04, 0, 0);
-    weaponRoot.add(rifleWeapon, laserWeapon);
+    clubWeapon.rotation.set(-0.04, 0, 0);
+    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon);
     weaponRoot.rotation.y = Math.PI;
     weaponRoot.position.copy(this.worldWeaponOffset(modelKind));
     anchor.add(weaponRoot);
@@ -493,7 +529,7 @@ export class GameRenderer {
         object.castShadow = true;
       }
     });
-    return { weaponRoot, rifleWeapon, laserWeapon };
+    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon };
   }
 
   private computeWorldWeaponScale(): number {
@@ -519,6 +555,7 @@ export class GameRenderer {
     const view = this.weaponViewModel(player.weapon);
     visual.rifleWeapon.visible = player.alive && view === 'rifle';
     visual.laserWeapon.visible = player.alive && view === 'laser';
+    visual.clubWeapon.visible = player.alive && view === 'club';
   }
 
   private updateScopedFog(scoped: boolean) {
@@ -583,6 +620,7 @@ export class GameRenderer {
       weaponRoot: weapons.weaponRoot,
       rifleWeapon: weapons.rifleWeapon,
       laserWeapon: weapons.laserWeapon,
+      clubWeapon: weapons.clubWeapon,
       materials: this.collectMaterials(model.root),
       mixer: null,
       idleAction: null,

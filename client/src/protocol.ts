@@ -74,6 +74,8 @@ export interface WeaponDef {
   head_damage: number;
   move_speed_mul: number;
   scoped_move_mul: number;
+  gravity_mul: number;
+  jump_mul: number;
   projectile_speed: number;
   gravity_scale: number;
   range: number;

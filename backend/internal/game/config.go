@@ -33,7 +33,8 @@ const (
 
 	WeaponRifle uint8 = 0
 	WeaponLaser uint8 = 1
-	WeaponCount       = 2
+	WeaponClub  uint8 = 2
+	WeaponCount       = 3
 
 	LaserUnlockStreak = 3
 	LaserRange        = float32(600)

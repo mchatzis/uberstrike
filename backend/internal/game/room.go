@@ -210,7 +210,7 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		ShotFired: &ShotFiredEvent{ShotID: shotID, Shooter: id, Origin: origin, Velocity: velocity, FiredAt: fireTime, Weapon: weapon},
 	})
 
-	if def.Kind == KindHitscan {
+	if def.Kind == KindHitscan || def.Kind == KindMelee {
 		r.resolveHitscan(shot, origin, direction, fireTime)
 		return ShootOutcome{ShotID: shotID, Accepted: true}
 	}

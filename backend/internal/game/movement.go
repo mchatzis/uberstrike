@@ -88,9 +88,17 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 		vz = p.Vel.Z + ddz
 	}
 
-	vy := p.Vel.Y - Gravity*dt
+	gravityMul := weapon.GravityMul
+	if gravityMul <= 0 {
+		gravityMul = 1
+	}
+	vy := p.Vel.Y - Gravity*gravityMul*dt
 	if p.Input.Jump && p.OnGround {
-		vy = JumpSpeed
+		jumpMul := weapon.JumpMul
+		if jumpMul <= 0 {
+			jumpMul = 1
+		}
+		vy = JumpSpeed * jumpMul
 		p.OnGround = false
 	}
 

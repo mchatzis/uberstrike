@@ -304,7 +304,7 @@ function handleEvents(events: GameEvent[]) {
           const def = weaponById(fired.weapon);
           if (def?.kind === 'hitscan') {
             pendingBeams.set(fired.shot_id, { origin: fired.origin, color: def.color });
-          } else {
+          } else if (def?.kind !== 'melee') {
             renderer.addShotFlash(fired.origin, fired.velocity, fired.shooter === localPlayerId);
           }
           audio.play(def?.sound ?? 'shot');

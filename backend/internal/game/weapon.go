@@ -28,6 +28,8 @@ type WeaponDef struct {
 
 	MoveSpeedMul  float32 `json:"move_speed_mul"`  // multiplier of base MoveSpeed
 	ScopedMoveMul float32 `json:"scoped_move_mul"` // 0 = cannot scope
+	GravityMul    float32 `json:"gravity_mul"`     // player jump/fall gravity (NOT projectile drop)
+	JumpMul       float32 `json:"jump_mul"`        // jump impulse multiplier
 
 	ProjectileSpeed float32 `json:"projectile_speed"` // KindProjectile
 	GravityScale    float32 `json:"gravity_scale"`    // KindProjectile: 0 none, 1 full
@@ -48,16 +50,24 @@ var weaponCatalog = []WeaponDef{
 	{
 		ID: WeaponRifle, Name: "Rifle", Kind: KindProjectile, UnlockStreak: 0,
 		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
-		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier,
+		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: BulletSpeed, GravityScale: 1, MaxAge: ShotMaxAge,
 		Color: 0xffd36b, Sound: "shot", ViewModel: "rifle",
 	},
 	{
 		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: LaserUnlockStreak,
 		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
-		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier,
+		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: LaserRange, GravityScale: 0,
 		Color: 0xb44cff, Sound: "laser", ViewModel: "laser",
+	},
+	{
+		ID: WeaponClub, Name: "Club", Kind: KindMelee, UnlockStreak: 2,
+		Cooldown: 1.5, BodyDamage: MaxHealth, HeadDamage: MaxHealth,
+		MoveSpeedMul: 2.5, ScopedMoveMul: 0,
+		GravityMul: 2.4, JumpMul: 1.3,
+		Range: 7,
+		Color: 0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
 	},
 }
 

@@ -134,10 +134,12 @@ export const stepPrediction = (
     vz = state.velocity.z + ddz;
   }
 
-  let vy = state.velocity.y - rules.gravity * dt;
+  const gravityMul = weapon && weapon.gravity_mul > 0 ? weapon.gravity_mul : 1;
+  let vy = state.velocity.y - rules.gravity * gravityMul * dt;
   let onGround = state.onGround;
   if (input.jump && onGround) {
-    vy = rules.jump_speed;
+    const jumpMul = weapon && weapon.jump_mul > 0 ? weapon.jump_mul : 1;
+    vy = rules.jump_speed * jumpMul;
     onGround = false;
   }
 
