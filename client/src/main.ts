@@ -37,12 +37,11 @@ const JUMP_BUFFER_SECONDS = 0.14;
 const MIN_INTERPOLATION_DELAY = 0.12;
 const MAX_INTERPOLATION_DELAY = 0.28;
 const INTERPOLATION_DELAY_PADDING = 0.04;
-const MAX_REPLAY_SECONDS = 0.35;
+const MAX_REPLAY_SECONDS = 0.6;
 const MAX_PENDING_INPUTS = 180;
 
 interface PendingInput {
   input: PlayerInput;
-  serverTime: number | null;
 }
 
 const keys = {
@@ -400,10 +399,7 @@ function currentInput(inputSequence: number): PlayerInput {
 }
 
 function rememberPendingInput(input: PlayerInput) {
-  pendingInputs.push({
-    input,
-    serverTime: connection.estimatedServerTime(),
-  });
+  pendingInputs.push({ input });
   if (pendingInputs.length > MAX_PENDING_INPUTS) {
     pendingInputs.splice(0, pendingInputs.length - MAX_PENDING_INPUTS);
   }
@@ -430,31 +426,22 @@ function replayPendingInputs(authoritative: PlayerSnapshot, snapshotTime: number
   }
 
   let replayed = predictionFromSnapshot(authoritative);
-  const serverNow = connection.estimatedServerTime() ?? snapshotTime;
-  const replayEnd = Math.max(snapshotTime, Math.min(serverNow, snapshotTime + MAX_REPLAY_SECONDS));
-  let cursor = snapshotTime;
+  const replayDuration = snapshotReplayDuration(snapshotTime);
+  let replayedSeconds = 0;
+  const inputStep = inputSendInterval();
   const inputs = pendingInputs.filter((pending) => pending.input.sequence > authoritative.sequence);
 
-  if (inputs.length === 0) {
-    return stepPredictionForDuration(replayed, currentInput(sequence), replayEnd - cursor);
+  for (const pending of inputs) {
+    const duration = Math.min(inputStep, replayDuration - replayedSeconds);
+    if (duration <= 0) {
+      break;
+    }
+    replayed = stepPredictionForDuration(replayed, pending.input, duration);
+    replayedSeconds += duration;
   }
 
-  inputs.forEach((pending, index) => {
-    const nextServerTime = inputs[index + 1]?.serverTime ?? replayEnd;
-    const start = clamp(pending.serverTime ?? cursor, cursor, replayEnd);
-    const end = clamp(nextServerTime, start, replayEnd);
-    if (start > cursor) {
-      replayed = stepPredictionForDuration(replayed, pending.input, start - cursor);
-      cursor = start;
-    }
-    if (end > cursor) {
-      replayed = stepPredictionForDuration(replayed, pending.input, end - cursor);
-      cursor = end;
-    }
-  });
-
-  if (cursor < replayEnd) {
-    replayed = stepPredictionForDuration(replayed, currentInput(sequence), replayEnd - cursor);
+  if (replayedSeconds < replayDuration) {
+    replayed = stepPredictionForDuration(replayed, currentInput(sequence), replayDuration - replayedSeconds);
   }
   return replayed;
 }
@@ -480,6 +467,18 @@ function updateInterpolationDelay(dt: number, serverNow: number | null, snapshot
   const response = target > interpolationDelay ? 8 : 1.4;
   interpolationDelay += (target - interpolationDelay) * clamp(dt * response, 0, 1);
   return interpolationDelay;
+}
+
+function snapshotReplayDuration(snapshotTime: number): number {
+  const serverNow = connection.estimatedServerTime();
+  if (serverNow !== null) {
+    return clamp(serverNow - snapshotTime, 0, MAX_REPLAY_SECONDS);
+  }
+  return clamp(nowSeconds() - snapshots.latestReceivedAt(), 0, MAX_REPLAY_SECONDS);
+}
+
+function inputSendInterval(): number {
+  return 1 / Math.min(30, rules?.snapshot_rate || 30);
 }
 
 function tryShoot() {
