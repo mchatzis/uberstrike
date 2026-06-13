@@ -1,0 +1,258 @@
+import type { ConnectionDebug } from './network';
+import type { PlayerId, PlayerSnapshot, Snapshot } from './protocol';
+
+interface HudData {
+  connection: ConnectionDebug;
+  localPlayerId: PlayerId | undefined;
+  localPlayer: PlayerSnapshot | undefined;
+  snapshot: Snapshot | undefined;
+  serverNow: number | null;
+  snapshotAge: number | null;
+}
+
+export interface UiElements {
+  viewport: HTMLElement;
+  labelLayer: HTMLElement;
+  joinOverlay: HTMLElement;
+  joinForm: HTMLFormElement;
+  nameInput: HTMLInputElement;
+  serverInput: HTMLInputElement;
+  avatarSelect: HTMLSelectElement;
+  joinStatus: HTMLElement;
+  scopeOverlay: HTMLElement;
+  crosshair: HTMLElement;
+  pointerHint: HTMLElement;
+}
+
+export class Hud {
+  private readonly root: HTMLElement;
+  private readonly healthValue: HTMLElement;
+  private readonly healthFill: HTMLElement;
+  private readonly roundTime: HTMLElement;
+  private readonly reloadStatus: HTMLElement;
+  private readonly respawnStatus: HTMLElement;
+  private readonly scoreboardBody: HTMLElement;
+  private readonly messages: HTMLElement;
+  private readonly debugOverlay: HTMLElement;
+  private readonly damageFlash: HTMLElement;
+
+  constructor(root: HTMLElement, defaultSocketUrl: string) {
+    this.root = root;
+    this.root.innerHTML = `
+      <div id="game-shell">
+        <div id="game-viewport"></div>
+        <div id="name-layer"></div>
+        <div id="scope-overlay"></div>
+        <div id="crosshair"><span></span></div>
+        <div id="damage-flash"></div>
+        <div id="pointer-hint">Click arena to focus</div>
+
+        <section id="join-overlay" aria-label="Join game">
+          <form id="join-form" autocomplete="off">
+            <div class="join-title">Robot Sniper</div>
+            <label>
+              <span>Name</span>
+              <input id="player-name" name="playerName" maxlength="18" required />
+            </label>
+            <label>
+              <span>Server</span>
+              <input id="server-url" name="serverUrl" required />
+            </label>
+            <label>
+              <span>Avatar</span>
+              <select id="avatar-id" name="avatarId">
+                <option value="robot_expressive">Robot Expressive</option>
+                <option value="xbot">Xbot</option>
+              </select>
+            </label>
+            <button id="join-button" type="submit">Join Arena</button>
+            <div id="join-status" role="status"></div>
+          </form>
+        </section>
+
+        <main id="hud" aria-live="polite">
+          <section id="vitals" class="hud-panel">
+            <div class="health-row">
+              <span>Health</span>
+              <strong id="health-value">--</strong>
+            </div>
+            <div id="health-track"><div id="health-fill"></div></div>
+            <div class="status-line"><span>Reload</span><strong id="reload-status">--</strong></div>
+            <div class="status-line"><span>Respawn</span><strong id="respawn-status">--</strong></div>
+          </section>
+
+          <section id="round-panel" class="hud-panel">
+            <span>Round</span>
+            <strong id="round-time">--:--</strong>
+          </section>
+
+          <section id="scoreboard" class="hud-panel">
+            <header><span>Score</span><span>K</span><span>D</span></header>
+            <div id="scoreboard-body"></div>
+          </section>
+
+          <section id="debug-overlay" class="hud-panel"></section>
+          <div id="messages"></div>
+        </main>
+      </div>
+    `;
+
+    this.healthValue = this.required('health-value');
+    this.healthFill = this.required('health-fill');
+    this.roundTime = this.required('round-time');
+    this.reloadStatus = this.required('reload-status');
+    this.respawnStatus = this.required('respawn-status');
+    this.scoreboardBody = this.required('scoreboard-body');
+    this.messages = this.required('messages');
+    this.debugOverlay = this.required('debug-overlay');
+    this.damageFlash = this.required('damage-flash');
+
+    const elements = this.elements();
+    elements.nameInput.value = window.localStorage.getItem('robot-sniper.name') || randomName();
+    elements.serverInput.value = defaultSocketUrl;
+  }
+
+  elements(): UiElements {
+    return {
+      viewport: this.required('game-viewport'),
+      labelLayer: this.required('name-layer'),
+      joinOverlay: this.required('join-overlay'),
+      joinForm: this.required('join-form') as HTMLFormElement,
+      nameInput: this.required('player-name') as HTMLInputElement,
+      serverInput: this.required('server-url') as HTMLInputElement,
+      avatarSelect: this.required('avatar-id') as HTMLSelectElement,
+      joinStatus: this.required('join-status'),
+      scopeOverlay: this.required('scope-overlay'),
+      crosshair: this.required('crosshair'),
+      pointerHint: this.required('pointer-hint'),
+    };
+  }
+
+  setJoined(joined: boolean) {
+    this.elements().joinOverlay.classList.toggle('hidden', joined);
+  }
+
+  setJoinStatus(message: string) {
+    this.elements().joinStatus.textContent = message;
+  }
+
+  setPointerLocked(locked: boolean, joined: boolean) {
+    const hint = this.elements().pointerHint;
+    hint.classList.toggle('visible', joined && !locked);
+  }
+
+  setScoped(scoped: boolean) {
+    this.elements().scopeOverlay.classList.toggle('visible', scoped);
+    this.elements().crosshair.classList.toggle('scoped', scoped);
+  }
+
+  flashDamage() {
+    this.damageFlash.classList.remove('flash');
+    void this.damageFlash.offsetWidth;
+    this.damageFlash.classList.add('flash');
+  }
+
+  message(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
+    const item = document.createElement('div');
+    item.className = `message ${tone}`;
+    item.textContent = text;
+    this.messages.prepend(item);
+    window.setTimeout(() => item.remove(), 3200);
+  }
+
+  update(data: HudData) {
+    const local = data.localPlayer;
+    const maxHealth = 100;
+    const health = local?.health ?? 0;
+    const healthPercent = Math.max(0, Math.min(100, (health / maxHealth) * 100));
+    this.healthValue.textContent = local ? `${Math.max(0, health)}` : '--';
+    this.healthFill.style.width = `${healthPercent}%`;
+
+    this.roundTime.textContent = formatTime(data.snapshot?.round_time ?? 0);
+    this.reloadStatus.textContent = reloadText(local, data.serverNow);
+    this.respawnStatus.textContent = respawnText(local, data.serverNow);
+    this.renderScoreboard(data.snapshot, data.localPlayerId);
+    this.renderDebug(data);
+  }
+
+  private renderScoreboard(snapshot: Snapshot | undefined, localPlayerId: PlayerId | undefined) {
+    this.scoreboardBody.replaceChildren();
+    const standings = snapshot?.standings ?? [];
+    standings.slice(0, 10).forEach((player) => {
+      const row = document.createElement('div');
+      row.className = player.id === localPlayerId ? 'score-row local' : 'score-row';
+
+      const name = document.createElement('span');
+      name.className = 'score-name';
+      name.textContent = `${player.name}${player.is_bot ? ' [bot]' : ''}`;
+
+      const score = document.createElement('strong');
+      score.textContent = String(player.score);
+
+      const kills = document.createElement('span');
+      kills.textContent = String(player.kills);
+
+      const deaths = document.createElement('span');
+      deaths.textContent = String(player.deaths);
+
+      row.append(name, score, kills, deaths);
+      this.scoreboardBody.append(row);
+    });
+  }
+
+  private renderDebug(data: HudData) {
+    const debug = data.connection;
+    const players = data.snapshot?.players.length ?? 0;
+    const activeShots = data.snapshot?.active_shots ?? 0;
+    const offset = debug.clockOffset === null ? '--' : `${debug.clockOffset.toFixed(3)}s`;
+    const rtt = debug.rttMs === null ? '--' : `${Math.round(debug.rttMs)}ms`;
+    const age = data.snapshotAge === null ? '--' : `${Math.max(0, data.snapshotAge * 1000).toFixed(0)}ms`;
+    this.debugOverlay.textContent = [
+      `conn ${debug.state}`,
+      `rtt ${rtt}`,
+      `offset ${offset}`,
+      `snapshot ${age}`,
+      `local ${data.localPlayerId ?? '--'}`,
+      `players ${players}`,
+      `shots ${activeShots}`,
+      `last ${debug.lastError || '--'}`,
+    ].join('\n');
+  }
+
+  private required<T extends HTMLElement = HTMLElement>(id: string): T {
+    const element = document.getElementById(id);
+    if (!element) {
+      throw new Error(`Missing #${id}`);
+    }
+    return element as T;
+  }
+}
+
+const reloadText = (player: PlayerSnapshot | undefined, serverNow: number | null): string => {
+  if (!player || !player.alive) {
+    return '--';
+  }
+  const now = serverNow ?? 0;
+  const remaining = player.reload_ready_at - now;
+  return remaining > 0 ? `${remaining.toFixed(1)}s` : 'ready';
+};
+
+const respawnText = (player: PlayerSnapshot | undefined, serverNow: number | null): string => {
+  if (!player) {
+    return '--';
+  }
+  if (player.alive) {
+    return 'alive';
+  }
+  const remaining = player.respawn_at - (serverNow ?? 0);
+  return remaining > 0 ? `${remaining.toFixed(1)}s` : 'waiting';
+};
+
+const formatTime = (seconds: number): string => {
+  const safe = Math.max(0, Math.ceil(seconds));
+  const minutes = Math.floor(safe / 60);
+  const remainder = safe % 60;
+  return `${minutes}:${remainder.toString().padStart(2, '0')}`;
+};
+
+const randomName = () => `Sniper${Math.floor(100 + Math.random() * 900)}`;

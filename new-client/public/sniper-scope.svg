@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet">
+  <!-- Darkened outer area -->
+  <path d="M0,0 h600 v600 h-600 Z M300,300 m-250,0 a250,250 0 1,0 500,0 a250,250 0 1,0 -500,0 Z" 
+        fill="rgba(0,0,0,0.8)"/>
+  
+  <!-- Glass effect gradient -->
+  <defs>
+    <radialGradient id="glassEffect">
+      <stop offset="85%" stop-color="transparent"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0.1)"/>
+    </radialGradient>
+  </defs>
+  
+  <!-- Scope rings -->
+  <circle cx="300" cy="300" r="250" fill="url(#glassEffect)" stroke="black" stroke-width="2"/>
+  <circle cx="300" cy="300" r="200" fill="none" stroke="rgba(0,0,0,0.3)" stroke-width="1"/>
+  <circle cx="300" cy="300" r="150" fill="none" stroke="rgba(0,0,0,0.3)" stroke-width="1"/>
+  
+  <!-- Crosshair -->
+  <line x1="300" y1="50" x2="300" y2="550" stroke="black" stroke-width="1"/>
+  <line x1="50" y1="300" x2="550" y2="300" stroke="black" stroke-width="1"/>
+  
+  <!-- Mil-dots -->
+  <circle cx="300" cy="250" r="2" fill="black"/>
+  <circle cx="300" cy="350" r="2" fill="black"/>
+  <circle cx="250" cy="300" r="2" fill="black"/>
+  <circle cx="350" cy="300" r="2" fill="black"/>
+</svg>
