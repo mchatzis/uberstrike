@@ -31,11 +31,11 @@ export const blendPredictionCorrection = (
   }
 
   const error = distanceSquared(predicted.position, corrected.position);
-  if (error > 64) {
+  if (error > 16) {
     return corrected;
   }
 
-  const alpha = clamp(correctionAlpha, 0, error > 1 ? 0.45 : 0.2);
+  const alpha = clamp(error > 1 ? 0.45 : correctionAlpha, 0, 1);
   return {
     position: lerpVec3(predicted.position, corrected.position, alpha),
     velocity: {
@@ -47,35 +47,6 @@ export const blendPredictionCorrection = (
     pitch: predicted.pitch,
     onGround: corrected.onGround || predicted.onGround,
     alive: corrected.alive,
-  };
-};
-
-export const reconcilePrediction = (
-  predicted: PredictionState,
-  authoritative: PlayerSnapshot,
-  dt: number,
-): PredictionState => {
-  if (!authoritative.alive) {
-    return predictionFromSnapshot(authoritative);
-  }
-
-  const error = distanceSquared(predicted.position, authoritative.position);
-  if (error > 64) {
-    return predictionFromSnapshot(authoritative);
-  }
-
-  const correctionAlpha = clamp(dt * 7, 0, error > 1 ? 0.45 : 0.18);
-  return {
-    position: lerpVec3(predicted.position, authoritative.position, correctionAlpha),
-    velocity: {
-      x: authoritative.velocity.x,
-      y: Math.abs(predicted.position.y - authoritative.position.y) > 1 ? authoritative.velocity.y : predicted.velocity.y,
-      z: authoritative.velocity.z,
-    },
-    yaw: predicted.yaw,
-    pitch: predicted.pitch,
-    onGround: authoritative.on_ground || predicted.onGround,
-    alive: authoritative.alive,
   };
 };
 

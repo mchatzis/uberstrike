@@ -6,7 +6,7 @@ import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnap
 import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
 import { Hud } from './ui';
-import { clamp } from './vector';
+import { clamp, lerpVec3 } from './vector';
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) {
@@ -23,6 +23,8 @@ let arena: Arena | undefined;
 let rules: Rules | undefined;
 let localPlayerId: PlayerId | undefined;
 let prediction: PredictionState | null = null;
+let predictionRenderPrev: PredictionState | null = null;
+let predictionAccumulator = 0;
 let joined = false;
 let sequence = 0;
 let lastFrame = nowSeconds();
@@ -41,6 +43,7 @@ const MAX_INTERPOLATION_DELAY = 0.28;
 const INTERPOLATION_DELAY_PADDING = 0.04;
 const MAX_REPLAY_SECONDS = 0.6;
 const MAX_PENDING_INPUTS = 180;
+const MAX_PREDICTION_STEPS = 5;
 const SNAPSHOT_METRIC_INTERVAL = 0.25;
 const SNAPSHOT_METRIC_WINDOW = 12;
 
@@ -358,11 +361,28 @@ function frame() {
 
   if (joined && arena && rules) {
     const local = snapshots.localPlayer(localPlayerId);
-    const input = currentInput(sequence);
     if (local?.alive) {
-      prediction = prediction ? stepPrediction(prediction, input, arena, rules, dt) : predictionFromSnapshot(local);
+      if (!prediction) {
+        prediction = predictionFromSnapshot(local);
+        predictionRenderPrev = prediction;
+        predictionAccumulator = 0;
+      }
+      const fixedStep = 1 / Math.max(1, rules.tick_rate || 60);
+      predictionAccumulator += dt;
+      let steps = 0;
+      while (predictionAccumulator >= fixedStep && steps < MAX_PREDICTION_STEPS) {
+        predictionRenderPrev = prediction;
+        prediction = stepPrediction(prediction, currentInput(sequence), arena, rules, fixedStep);
+        predictionAccumulator -= fixedStep;
+        steps += 1;
+      }
+      if (steps >= MAX_PREDICTION_STEPS) {
+        predictionAccumulator = 0;
+      }
     } else if (local) {
       prediction = predictionFromSnapshot(local);
+      predictionRenderPrev = prediction;
+      predictionAccumulator = 0;
     }
 
     inputAccumulator += dt;
@@ -384,7 +404,7 @@ function frame() {
   const scoped = joined && inputFocused() && aim.scoped;
   hud.setScoped(scoped);
   renderer.update({
-    local: prediction,
+    local: renderPrediction(),
     players,
     shots: snapshot?.shots ?? [],
     localPlayerId,
@@ -396,6 +416,25 @@ function frame() {
   const local = snapshots.localPlayer(localPlayerId);
   audio.setSteps(joined && inputFocused() && moving && Boolean(local?.alive) && Boolean(local?.on_ground));
   updateHud();
+}
+
+function renderPrediction(): PredictionState | null {
+  if (!prediction) {
+    return null;
+  }
+  if (!predictionRenderPrev || !rules) {
+    return { ...prediction, yaw: aim.yaw, pitch: aim.pitch };
+  }
+  const fixedStep = 1 / Math.max(1, rules.tick_rate || 60);
+  const alpha = clamp(predictionAccumulator / fixedStep, 0, 1);
+  return {
+    position: lerpVec3(predictionRenderPrev.position, prediction.position, alpha),
+    velocity: prediction.velocity,
+    yaw: aim.yaw,
+    pitch: aim.pitch,
+    onGround: prediction.onGround,
+    alive: prediction.alive,
+  };
 }
 
 function currentInput(inputSequence: number): PlayerInput {
@@ -425,6 +464,8 @@ function reconcileLocalPrediction(authoritative: PlayerSnapshot, snapshotTime: n
   }
   if (!authoritative.alive) {
     prediction = predictionFromSnapshot(authoritative);
+    predictionRenderPrev = prediction;
+    predictionAccumulator = 0;
     pendingInputs = [];
     return;
   }
@@ -432,6 +473,7 @@ function reconcileLocalPrediction(authoritative: PlayerSnapshot, snapshotTime: n
   pendingInputs = pendingInputs.filter((pending) => pending.input.sequence > authoritative.sequence);
   const corrected = replayPendingInputs(authoritative, snapshotTime);
   prediction = prediction ? blendPredictionCorrection(prediction, corrected) : corrected;
+  predictionRenderPrev = prediction;
 }
 
 function replayPendingInputs(authoritative: PlayerSnapshot, snapshotTime: number): PredictionState {
