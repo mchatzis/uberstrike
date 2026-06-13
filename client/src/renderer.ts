@@ -63,6 +63,13 @@ const WEAPON_RIFLE = 0;
 const WEAPON_LASER = 1;
 const VIEWMODEL_SCALE = 0.68;
 
+// Enemy name tags are revealed only when the aim ray crosses their body box (grown
+// by this padding for aim slack), within line of sight, and inside range — far
+// only when scoped.
+const NAME_REVEAL_PADDING = 0.6;
+const NAME_REVEAL_DIST = 80;
+const NAME_REVEAL_DIST_SCOPED = 420;
+
 export interface RenderFrame {
   local: PredictionState | null;
   players: PlayerSnapshot[];
@@ -95,6 +102,9 @@ export class GameRenderer {
   private robotTemplate: RobotTemplate | null = null;
   private arenaFog: Arena['fog'] | null = null;
   private rules: Rules | undefined;
+  private scoped = false;
+  private occluders: THREE.Object3D[] = [];
+  private readonly raycaster = new THREE.Raycaster();
 
   constructor(container: HTMLElement, labelLayer: HTMLElement) {
     this.labelLayer = labelLayer;
@@ -133,6 +143,7 @@ export class GameRenderer {
     this.rules = rules;
     this.arenaFog = arena.fog;
     this.clearGroup(this.arenaGroup);
+    this.occluders = [];
     this.scene.fog = new THREE.Fog(0xb8bec2, arena.fog.near, arena.fog.far);
 
     const boundsCenter = aabbCenter(arena.bounds);
@@ -172,6 +183,7 @@ export class GameRenderer {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.arenaGroup.add(mesh);
+      this.occluders.push(mesh);
 
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(mesh.geometry),
@@ -216,6 +228,7 @@ export class GameRenderer {
   }
 
   update(frame: RenderFrame) {
+    this.scoped = frame.scoped;
     this.updateCamera(frame.local, frame.scoped);
     this.updateViewModel(frame.local, frame.weapon, frame.scoped);
     this.updatePlayers(frame.players, frame.localPlayerId);
@@ -465,8 +478,7 @@ export class GameRenderer {
       visual.group.rotation.y = player.yaw;
       visual.group.visible = player.alive;
 
-      const botTint = player.is_bot ? 0xffb44b : 0xaed7ff;
-      this.tintPlayer(visual, player.health < 45 ? 0xff786b : botTint, player.alive ? 1 : 0.2);
+      this.tintPlayer(visual, this.playerColor(player), player.alive ? 1 : 0.2);
       this.updateLabel(visual.label, player);
     });
 
@@ -506,7 +518,7 @@ export class GameRenderer {
       label,
     };
     this.configurePlayerAnimation(visual);
-    this.tintPlayer(visual, player.is_bot ? 0xffb44b : 0xaed7ff, 1);
+    this.tintPlayer(visual, this.playerColor(player), 1);
     this.playerVisuals.set(player.id, visual);
     return visual;
   }
@@ -609,7 +621,7 @@ export class GameRenderer {
     visual.lastPosition = null;
     visual.group.add(visual.modelRoot);
     this.configurePlayerAnimation(visual);
-    this.tintPlayer(visual, player.is_bot ? 0xffb44b : 0xaed7ff, player.alive ? 1 : 0.2);
+    this.tintPlayer(visual, this.playerColor(player), player.alive ? 1 : 0.2);
   }
 
   private configurePlayerAnimation(visual: PlayerVisual) {
@@ -657,6 +669,11 @@ export class GameRenderer {
     return [...materials];
   }
 
+  private playerColor(player: PlayerSnapshot): number {
+    const hue = (player.id * 0.61803398875) % 1;
+    return new THREE.Color().setHSL(hue, 0.62, 0.6).getHex();
+  }
+
   private tintPlayer(visual: PlayerVisual, color: number, opacity: number) {
     visual.materials.forEach((material) => {
       if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) {
@@ -668,20 +685,59 @@ export class GameRenderer {
 
   private updateLabel(label: HTMLDivElement, player: PlayerSnapshot) {
     if (!this.rules || !player.alive) {
-      label.style.display = 'none';
+      this.hideLabel(label);
       return;
     }
-    const world = new THREE.Vector3(player.position.x, player.position.y + this.rules.player_height + 0.55, player.position.z);
-    const projected = world.clone().project(this.camera);
+    const head = new THREE.Vector3(player.position.x, player.position.y + this.rules.player_height + 0.55, player.position.z);
+    const projected = head.clone().project(this.camera);
     if (projected.z < -1 || projected.z > 1) {
-      label.style.display = 'none';
+      this.hideLabel(label);
       return;
     }
     const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
     const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
     label.style.display = 'block';
     label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    label.textContent = `${player.name}${player.is_bot ? ' [bot]' : ''} · ${Math.max(0, player.health)}`;
+    label.textContent = `${player.name}${player.is_bot ? ' [bot]' : ''}`;
+    label.style.opacity = this.nameRevealed(player) ? '1' : '0';
+  }
+
+  private hideLabel(label: HTMLDivElement) {
+    label.style.opacity = '0';
+    label.style.display = 'none';
+  }
+
+  private nameRevealed(player: PlayerSnapshot): boolean {
+    if (!this.rules) {
+      return false;
+    }
+    const hw = this.rules.player_half_width + NAME_REVEAL_PADDING;
+    const hd = this.rules.player_half_depth + NAME_REVEAL_PADDING;
+    const box = new THREE.Box3(
+      new THREE.Vector3(player.position.x - hw, player.position.y, player.position.z - hd),
+      new THREE.Vector3(player.position.x + hw, player.position.y + this.rules.player_height, player.position.z + hd),
+    );
+    const center = box.getCenter(new THREE.Vector3());
+    const distance = this.camera.position.distanceTo(center);
+    if (distance > (this.scoped ? NAME_REVEAL_DIST_SCOPED : NAME_REVEAL_DIST)) {
+      return false;
+    }
+    const forward = this.camera.getWorldDirection(new THREE.Vector3());
+    this.raycaster.set(this.camera.position, forward);
+    if (!this.raycaster.ray.intersectsBox(box)) {
+      return false;
+    }
+    return this.hasLineOfSight(center, distance);
+  }
+
+  private hasLineOfSight(target: THREE.Vector3, distance: number): boolean {
+    if (this.occluders.length === 0) {
+      return true;
+    }
+    const direction = target.clone().sub(this.camera.position).normalize();
+    this.raycaster.set(this.camera.position, direction);
+    this.raycaster.far = distance - 0.5;
+    return this.raycaster.intersectObjects(this.occluders, false).length === 0;
   }
 
   private removePlayer(id: PlayerId) {
