@@ -31,10 +31,11 @@ const (
 	ShotMaxAge  = 3.0
 	ReloadDelay = 2.7
 
-	WeaponRifle uint8 = 0
-	WeaponLaser uint8 = 1
-	WeaponClub  uint8 = 2
-	WeaponCount       = 3
+	WeaponRifle  uint8 = 0
+	WeaponLaser  uint8 = 1
+	WeaponClub   uint8 = 2
+	WeaponCannon uint8 = 3
+	WeaponCount        = 4
 
 	LaserUnlockStreak = 3
 	LaserRange        = float32(600)

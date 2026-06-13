@@ -6,7 +6,7 @@ import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnap
 import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
 import { Hud } from './ui';
-import { clamp, lerpVec3 } from './vector';
+import { clamp, directionFromAngles, lerpVec3 } from './vector';
 import { MobileControls } from './mobile-controls';
 
 const root = document.querySelector<HTMLElement>('#app');
@@ -48,7 +48,7 @@ let pointerLocked = false;
 let softFocused = false;
 let jumpBufferedUntil = 0;
 let selectedWeapon = 0;
-const pendingBeams = new Map<number, { origin: Vec3; color: number }>();
+const pendingShots = new Map<number, { origin: Vec3; weapon: number }>();
 
 const JUMP_BUFFER_SECONDS = 0.14;
 const MIN_INTERPOLATION_DELAY = 0.07;
@@ -250,7 +250,7 @@ function handleJoined(message: JoinedMessage) {
   inputAccumulator = 0;
   pendingInputs = [];
   selectedWeapon = baseWeaponId();
-  pendingBeams.clear();
+  pendingShots.clear();
   interpolationDelay = 0.16;
   snapshotAgeSamples = [];
   lastSnapshotMetricAt = 0;
@@ -303,9 +303,12 @@ function handleEvents(events: GameEvent[]) {
           const fired = event.shot_fired;
           const def = weaponById(fired.weapon);
           if (def?.kind === 'hitscan') {
-            pendingBeams.set(fired.shot_id, { origin: fired.origin, color: def.color });
+            pendingShots.set(fired.shot_id, { origin: fired.origin, weapon: fired.weapon });
           } else if (def?.kind !== 'melee') {
             renderer.addShotFlash(fired.origin, fired.velocity, fired.shooter === localPlayerId);
+          }
+          if (def && def.splash_radius > 0) {
+            pendingShots.set(fired.shot_id, { origin: fired.origin, weapon: fired.weapon });
           }
           audio.play(def?.sound ?? 'shot');
         }
@@ -347,10 +350,16 @@ function handleShotResolved(event: GameEvent) {
     return;
   }
 
-  const beam = pendingBeams.get(resolved.shot_id);
-  if (beam) {
-    pendingBeams.delete(resolved.shot_id);
-    renderer.addLaserBeam(beam.origin, resolved.position, beam.color);
+  const pending = pendingShots.get(resolved.shot_id);
+  if (pending) {
+    pendingShots.delete(resolved.shot_id);
+    const def = weaponById(pending.weapon);
+    if (def?.kind === 'hitscan') {
+      renderer.addLaserBeam(pending.origin, resolved.position, def.color);
+    }
+    if (def && def.splash_radius > 0) {
+      renderer.addExplosion(resolved.position, def.splash_radius, def.color);
+    }
   }
 
   if (resolved.result === 'hit_head' || resolved.result === 'hit_body' || resolved.result === 'hit_world') {
@@ -646,6 +655,34 @@ function tryShoot() {
     return;
   }
   connection.shoot(serverNow ?? 0);
+  predictSelfLaunch();
+}
+
+// Mirror of the server's applySelfLaunch: grounded + aim within the weapon's downward
+// cone launches the player opposite their aim. Predicted locally so the rocket-jump
+// feels instant; the server applies the identical impulse.
+function predictSelfLaunch() {
+  if (!prediction || !prediction.onGround) {
+    return;
+  }
+  const def = weaponById(selectedWeapon);
+  if (!def || def.launch_impulse <= 0) {
+    return;
+  }
+  const dir = directionFromAngles(aim.yaw, aim.pitch);
+  const cosThreshold = Math.cos((def.launch_cone_deg * Math.PI) / 180);
+  if (-dir.y < cosThreshold) {
+    return;
+  }
+  prediction = {
+    ...prediction,
+    velocity: {
+      x: prediction.velocity.x - dir.x * def.launch_impulse,
+      y: prediction.velocity.y - dir.y * def.launch_impulse,
+      z: prediction.velocity.z - dir.z * def.launch_impulse,
+    },
+    onGround: false,
+  };
 }
 
 function estimatedServerNow(): number | null {

@@ -1,5 +1,7 @@
 package game
 
+import "math"
+
 type segmentShotHit struct {
 	result   ShotResult
 	target   PlayerID
@@ -40,8 +42,11 @@ func (r *Room) advanceShot(shot *Shot, targetTime float64) {
 		if hit, ok := r.nearestShotHit(shot, start, end, t1); ok {
 			position := pointAlongSegment(start, end, hit.fraction)
 			impactTime := t0 + float64(hit.fraction)*(t1-t0)
+			def := weaponDef(shot.Weapon)
 			outcome := hitOutcome{}
-			if hit.target != 0 {
+			if def.SplashRadius > 0 {
+				r.resolveExplosion(shot.ID, shot.Shooter, def, position, impactTime)
+			} else if hit.target != 0 {
 				outcome = r.applyHit(shot.ID, shot.Shooter, hit.target, shot.Weapon, hit.result, position)
 			}
 			r.resolveShot(shot, hit.result, hit.target, position, outcome, impactTime)
@@ -155,15 +160,63 @@ func (r *Room) segmentHitsPlayer(shot *Shot, start, end Vec3, sampleTime float64
 }
 
 func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, weapon uint8, result ShotResult, position Vec3) hitOutcome {
-	shooter := r.players[shooterID]
-	target := r.players[targetID]
-	if shooter == nil || target == nil || !target.Alive {
+	if r.players[shooterID] == nil {
 		return hitOutcome{}
 	}
 	def := weaponDef(weapon)
 	damage := def.BodyDamage
 	if result == ShotHitHead {
 		damage = def.HeadDamage
+	}
+	return r.dealDamage(shotID, shooterID, targetID, damage, result, position)
+}
+
+// resolveExplosion damages every OTHER player within the weapon's splash radius,
+// scaled by linear distance falloff, sampled at the impact time for fair lag-comp.
+// The shooter is excluded (no self-damage). Knockback is intentionally not applied.
+func (r *Room) resolveExplosion(shotID ShotID, shooterID PlayerID, def WeaponDef, center Vec3, impactTime float64) {
+	if def.SplashRadius <= 0 {
+		return
+	}
+	for id, player := range r.players {
+		if id == shooterID || !player.Alive {
+			continue
+		}
+		pos := player.Pos
+		if impactTime < r.Time {
+			if h, ok := r.history[id]; ok {
+				if sample, ok := h.At(impactTime); ok {
+					if !sample.Alive {
+						continue
+					}
+					pos = sample.Pos
+				}
+			}
+		}
+		body := pos.Add(Vec3{Y: PlayerHeight * 0.5})
+		dx := float64(center.X - body.X)
+		dy := float64(center.Y - body.Y)
+		dz := float64(center.Z - body.Z)
+		distance := float32(math.Sqrt(dx*dx + dy*dy + dz*dz))
+		if distance > def.SplashRadius {
+			continue
+		}
+		damage := int(float32(def.SplashDamage) * (1 - distance/def.SplashRadius))
+		if damage <= 0 {
+			continue
+		}
+		r.dealDamage(shotID, shooterID, id, damage, ShotHitBody, body)
+	}
+}
+
+// dealDamage applies an explicit damage amount to a target and handles death,
+// scoring, and the player_died event. Shared by direct hits (applyHit) and splash
+// (resolveExplosion) so kills/scoring stay consistent regardless of source.
+func (r *Room) dealDamage(shotID ShotID, shooterID, targetID PlayerID, damage int, result ShotResult, position Vec3) hitOutcome {
+	shooter := r.players[shooterID]
+	target := r.players[targetID]
+	if target == nil || !target.Alive {
+		return hitOutcome{}
 	}
 	target.Health -= damage
 	outcome := hitOutcome{
@@ -183,14 +236,20 @@ func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, weapon uint
 	target.Streak = 0
 	target.RespawnAt = r.Time + RespawnDelay
 
-	shooter.Kills++
-	shooter.Streak++
-	if result == ShotHitHead {
-		shooter.Score += HeadKillScore
-		outcome.scoreAwarded = HeadKillScore
-	} else {
-		shooter.Score += BodyKillScore
-		outcome.scoreAwarded = BodyKillScore
+	killerScore := 0
+	killerStreak := 0
+	if shooter != nil {
+		shooter.Kills++
+		shooter.Streak++
+		if result == ShotHitHead {
+			shooter.Score += HeadKillScore
+			outcome.scoreAwarded = HeadKillScore
+		} else {
+			shooter.Score += BodyKillScore
+			outcome.scoreAwarded = BodyKillScore
+		}
+		killerScore = shooter.Score
+		killerStreak = shooter.Streak
 	}
 	r.events = append(r.events, Event{
 		Type: "player_died",
@@ -203,8 +262,8 @@ func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, weapon uint
 			Position:     position,
 			RespawnAt:    target.RespawnAt,
 			ScoreAwarded: outcome.scoreAwarded,
-			KillerScore:  shooter.Score,
-			KillerStreak: shooter.Streak,
+			KillerScore:  killerScore,
+			KillerStreak: killerStreak,
 		},
 	})
 	return outcome

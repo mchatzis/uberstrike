@@ -193,6 +193,7 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 	shotID := r.nextShot
 	r.nextShot++
 	player.LastShotAt[weapon] = r.Time
+	applySelfLaunch(player, def, direction)
 
 	shot := &Shot{
 		ID:       shotID,

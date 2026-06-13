@@ -1,5 +1,7 @@
 package game
 
+import "math"
+
 // WeaponKind selects how a weapon's shot is resolved. The catalog data is shared
 // (shipped to the client in Rules); the behavior keyed off Kind lives in code on
 // each side. Adding a weapon that reuses a kind is pure data; a new kind is one
@@ -39,6 +41,11 @@ type WeaponDef struct {
 	SplashRadius float32 `json:"splash_radius"` // 0 = none
 	SplashDamage int     `json:"splash_damage"`
 
+	// Self-launch (rocket-jump): on fire, if grounded AND aim is within LaunchConeDeg
+	// of straight-down, add a velocity impulse opposite the aim direction.
+	LaunchImpulse float32 `json:"launch_impulse"` // 0 = no self-launch
+	LaunchConeDeg float32 `json:"launch_cone_deg"`
+
 	Color     uint32 `json:"color"`
 	Sound     string `json:"sound"`
 	ViewModel string `json:"view_model"`
@@ -68,6 +75,14 @@ var weaponCatalog = []WeaponDef{
 		GravityMul: 2.4, JumpMul: 1.3,
 		Range: 7,
 		Color: 0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
+	},
+	{
+		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 4,
+		Cooldown: 3.0, MoveSpeedMul: 0.85, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
+		ProjectileSpeed: 90, GravityScale: 0, MaxAge: 4,
+		SplashRadius: 10, SplashDamage: 100,
+		LaunchImpulse: 75, LaunchConeDeg: 60,
+		Color: 0xff7a2f, Sound: "explosion", ViewModel: "cannon",
 	},
 }
 
@@ -118,6 +133,22 @@ func effectiveWeapon(p *Player) uint8 {
 		return p.Input.Weapon
 	}
 	return WeaponRifle
+}
+
+// applySelfLaunch implements the cannon rocket-jump: when grounded and aiming within
+// LaunchConeDeg of straight-down, add a velocity impulse exactly opposite the aim. The
+// grounded gate means a blast only launches you off a real floor, never mid-air.
+func applySelfLaunch(p *Player, def WeaponDef, direction Vec3) {
+	if def.LaunchImpulse <= 0 || !p.OnGround {
+		return
+	}
+	// angle(aim, straight-down) <= cone  <=>  -direction.Y >= cos(cone)
+	cosThreshold := float32(math.Cos(float64(def.LaunchConeDeg) * math.Pi / 180))
+	if -direction.Y < cosThreshold {
+		return
+	}
+	p.Vel = p.Vel.Add(direction.Mul(-def.LaunchImpulse))
+	p.OnGround = false
 }
 
 // resolveHitscan performs an instantaneous trace along the aim direction out to the
