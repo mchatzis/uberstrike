@@ -215,8 +215,6 @@ type Rules struct {
 	HistorySeconds   float64 `json:"history_seconds"`
 	MaxRewindSeconds float64 `json:"max_rewind_seconds"`
 
-	LaserUnlockStreak int `json:"laser_unlock_streak"`
-
 	Weapons []WeaponDef `json:"weapons"`
 
 	AvailableAvatars []AvatarID `json:"available_avatars"`

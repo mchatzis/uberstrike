@@ -82,8 +82,6 @@ func CurrentRules() Rules {
 		HistorySeconds:   HistorySeconds,
 		MaxRewindSeconds: MaxRewindSeconds,
 
-		LaserUnlockStreak: LaserUnlockStreak,
-
 		Weapons: append([]WeaponDef(nil), weaponCatalog...),
 
 		AvailableAvatars: append([]AvatarID(nil), AvailableAvatars...),

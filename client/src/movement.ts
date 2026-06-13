@@ -66,7 +66,11 @@ export const stepPrediction = (
     return state;
   }
 
-  const moveSpeed = input.scoped ? rules.move_speed * rules.scoped_move_speed_multiplier : rules.move_speed;
+  const weapon = rules.weapons?.find((w) => w.id === input.weapon);
+  const moveMul = weapon?.move_speed_mul ?? 1;
+  const scopedMul = weapon?.scoped_move_mul ?? rules.scoped_move_speed_multiplier;
+  const baseMoveSpeed = rules.move_speed * moveMul;
+  const moveSpeed = input.scoped && scopedMul > 0 ? baseMoveSpeed * scopedMul : baseMoveSpeed;
   const sinYaw = Math.sin(input.yaw);
   const cosYaw = Math.cos(input.yaw);
   let vx = 0;
@@ -102,7 +106,7 @@ export const stepPrediction = (
   }
   if (!state.onGround) {
     const airborneSpeed = Math.sqrt(state.velocity.x * state.velocity.x + state.velocity.z * state.velocity.z);
-    if (airborneSpeed > rules.move_speed && hasHorizontalInput) {
+    if (airborneSpeed > baseMoveSpeed && hasHorizontalInput) {
       const control = Math.min(AIR_CONTROL * dt, 1);
       vx = state.velocity.x + vx * control;
       vz = state.velocity.z + vz * control;
@@ -112,7 +116,7 @@ export const stepPrediction = (
         vx *= scale;
         vz *= scale;
       }
-    } else if (airborneSpeed > rules.move_speed) {
+    } else if (airborneSpeed > baseMoveSpeed) {
       vx = state.velocity.x;
       vz = state.velocity.z;
     }

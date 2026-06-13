@@ -42,7 +42,7 @@ func (r *Room) advanceShot(shot *Shot, targetTime float64) {
 			impactTime := t0 + float64(hit.fraction)*(t1-t0)
 			outcome := hitOutcome{}
 			if hit.target != 0 {
-				outcome = r.applyHit(shot.ID, shot.Shooter, hit.target, hit.result, position)
+				outcome = r.applyHit(shot.ID, shot.Shooter, hit.target, shot.Weapon, hit.result, position)
 			}
 			r.resolveShot(shot, hit.result, hit.target, position, outcome, impactTime)
 			return
@@ -54,7 +54,8 @@ func (r *Room) advanceShot(shot *Shot, targetTime float64) {
 
 func shotPosition(shot *Shot, absoluteTime float64) Vec3 {
 	t := float32(absoluteTime - shot.FiredAt)
-	return shot.Origin.Add(shot.Velocity.Mul(t)).Add(Vec3{Y: -0.5 * Gravity * t * t})
+	g := Gravity * weaponDef(shot.Weapon).GravityScale
+	return shot.Origin.Add(shot.Velocity.Mul(t)).Add(Vec3{Y: -0.5 * g * t * t})
 }
 
 func (r *Room) nearestShotHit(shot *Shot, start, end Vec3, sampleTime float64) (segmentShotHit, bool) {
@@ -153,15 +154,16 @@ func (r *Room) segmentHitsPlayer(shot *Shot, start, end Vec3, sampleTime float64
 	return segmentShotHit{}, false
 }
 
-func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, result ShotResult, position Vec3) hitOutcome {
+func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, weapon uint8, result ShotResult, position Vec3) hitOutcome {
 	shooter := r.players[shooterID]
 	target := r.players[targetID]
 	if shooter == nil || target == nil || !target.Alive {
 		return hitOutcome{}
 	}
-	damage := BodyDamage
+	def := weaponDef(weapon)
+	damage := def.BodyDamage
 	if result == ShotHitHead {
-		damage = HeadDamage
+		damage = def.HeadDamage
 	}
 	target.Health -= damage
 	outcome := hitOutcome{

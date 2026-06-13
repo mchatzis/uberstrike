@@ -63,8 +63,6 @@ interface RobotTemplate {
 }
 
 const ROBOT_ANIMATION_SPEED = 0.45;
-const WEAPON_RIFLE = 0;
-const WEAPON_LASER = 1;
 const VIEWMODEL_SCALE = 0.68;
 const WEAPON_MESH_LENGTH = 0.42;
 const WEAPON_LENGTH_RATIO = 0.38;
@@ -268,7 +266,7 @@ export class GameRenderer {
     this.flashes.push({ line, material, bornAt: performance.now() / 1000, duration: 0.16 });
   }
 
-  addLaserBeam(origin: Vec3, end: Vec3) {
+  addLaserBeam(origin: Vec3, end: Vec3, color: number = LASER_COLOR) {
     const start = new THREE.Vector3(origin.x, origin.y, origin.z);
     const finish = new THREE.Vector3(end.x, end.y, end.z);
     const delta = finish.clone().sub(start);
@@ -283,7 +281,7 @@ export class GameRenderer {
     const midpoint = start.clone().addScaledVector(delta, 0.5);
 
     const material = new THREE.MeshBasicMaterial({
-      color: LASER_COLOR,
+      color,
       transparent: true,
       opacity: 0.45,
       blending: THREE.AdditiveBlending,
@@ -329,11 +327,16 @@ export class GameRenderer {
     );
   }
 
+  private weaponViewModel(weapon: number): string {
+    return this.rules?.weapons.find((w) => w.id === weapon)?.view_model ?? 'rifle';
+  }
+
   private updateViewModel(local: PredictionState | null, weapon: number) {
     const alive = Boolean(local?.alive);
+    const view = this.weaponViewModel(weapon);
     this.viewModelRoot.visible = alive;
-    this.rifleViewModel.visible = alive && weapon === WEAPON_RIFLE;
-    this.laserViewModel.visible = alive && weapon === WEAPON_LASER;
+    this.rifleViewModel.visible = alive && view === 'rifle';
+    this.laserViewModel.visible = alive && view === 'laser';
   }
 
   private buildRifleWeapon(): THREE.Group {
@@ -513,8 +516,9 @@ export class GameRenderer {
     visual.weaponRoot.rotation.x = 0;
     visual.weaponRoot.rotation.y = Math.PI;
     visual.weaponRoot.visible = player.alive;
-    visual.rifleWeapon.visible = player.alive && player.weapon === WEAPON_RIFLE;
-    visual.laserWeapon.visible = player.alive && player.weapon === WEAPON_LASER;
+    const view = this.weaponViewModel(player.weapon);
+    visual.rifleWeapon.visible = player.alive && view === 'rifle';
+    visual.laserWeapon.visible = player.alive && view === 'laser';
   }
 
   private updateScopedFog(scoped: boolean) {

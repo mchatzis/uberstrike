@@ -186,9 +186,10 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 			}
 		}
 	}
+	def := weaponDef(weapon)
 	origin := originPos.Add(Vec3{Y: EyeHeight})
 	direction := DirectionFromAngles(player.Input.Yaw, player.Input.Pitch)
-	velocity := direction.Mul(BulletSpeed)
+	velocity := direction.Mul(def.ProjectileSpeed)
 	shotID := r.nextShot
 	r.nextShot++
 	player.LastShotAt[weapon] = r.Time
@@ -200,7 +201,7 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		Velocity: velocity,
 		FiredAt:  fireTime,
 		LastTime: fireTime,
-		MaxAge:   ShotMaxAge,
+		MaxAge:   def.MaxAge,
 		Weapon:   weapon,
 	}
 	r.events = append(r.events, Event{
@@ -209,8 +210,8 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		ShotFired: &ShotFiredEvent{ShotID: shotID, Shooter: id, Origin: origin, Velocity: velocity, FiredAt: fireTime, Weapon: weapon},
 	})
 
-	if weapon == WeaponLaser {
-		r.resolveLaser(shot, origin, direction, fireTime)
+	if def.Kind == KindHitscan {
+		r.resolveHitscan(shot, origin, direction, fireTime)
 		return ShootOutcome{ShotID: shotID, Accepted: true}
 	}
 

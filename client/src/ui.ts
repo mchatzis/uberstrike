@@ -202,9 +202,9 @@ export class Hud {
     this.elements().crosshair.classList.toggle('scoped', scoped);
   }
 
-  setWeapon(label: string, laserAvailable: boolean) {
+  setWeapon(label: string, highlight: boolean) {
     this.weaponStatus.textContent = label;
-    this.weaponStatus.classList.toggle('laser', laserAvailable);
+    this.weaponStatus.classList.toggle('laser', highlight);
   }
 
   flashDamage() {

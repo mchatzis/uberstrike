@@ -34,13 +34,13 @@ export class AudioBus {
     });
   }
 
-  play(name: SoundName) {
-    const base = this.cache.get(name);
+  play(name: string) {
+    const base = this.cache.get(name as SoundName);
     if (!base) {
       return;
     }
     const audio = base.cloneNode(true) as HTMLAudioElement;
-    audio.volume = volumes[name];
+    audio.volume = volumes[name as SoundName] ?? 0.3;
     audio.play().catch(() => undefined);
   }
 

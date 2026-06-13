@@ -98,7 +98,7 @@ func newShotTimes(t float64) [WeaponCount]float64 {
 // reloadReadyAt is when the given weapon can next fire. Each weapon reloads on
 // its own clock, so switching weapons never resets another weapon's cooldown.
 func (p *Player) reloadReadyAt(weapon uint8) float64 {
-	return p.LastShotAt[weapon] + ReloadDelay
+	return p.LastShotAt[weapon] + weaponDef(weapon).Cooldown
 }
 
 // effectiveWeapon resolves the weapon the player actually fires with, falling back
@@ -110,15 +110,15 @@ func effectiveWeapon(p *Player) uint8 {
 	return WeaponRifle
 }
 
-// resolveLaser performs an instantaneous hitscan trace along the aim direction.
-// The laser ignores gravity and reaches its target the moment it is fired.
-func (r *Room) resolveLaser(shot *Shot, origin, direction Vec3, fireTime float64) {
-	end := origin.Add(direction.Mul(LaserRange))
+// resolveHitscan performs an instantaneous trace along the aim direction out to the
+// weapon's range. Hitscan weapons ignore gravity and reach the target on fire.
+func (r *Room) resolveHitscan(shot *Shot, origin, direction Vec3, fireTime float64) {
+	end := origin.Add(direction.Mul(weaponDef(shot.Weapon).Range))
 	if hit, ok := r.nearestShotHit(shot, origin, end, fireTime); ok {
 		position := pointAlongSegment(origin, end, hit.fraction)
 		outcome := hitOutcome{}
 		if hit.target != 0 {
-			outcome = r.applyHit(shot.ID, shot.Shooter, hit.target, hit.result, position)
+			outcome = r.applyHit(shot.ID, shot.Shooter, hit.target, shot.Weapon, hit.result, position)
 		}
 		r.resolveShot(shot, hit.result, hit.target, position, outcome, fireTime)
 		return

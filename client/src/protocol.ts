@@ -58,7 +58,6 @@ export interface Rules {
   reload_delay: number;
   history_seconds: number;
   max_rewind_seconds: number;
-  laser_unlock_streak: number;
   weapons: WeaponDef[];
   available_avatars: AvatarId[];
 }

@@ -16,9 +16,11 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 	p.Yaw = p.Input.Yaw
 	p.Pitch = p.Input.Pitch
 
-	moveSpeed := MoveSpeed
-	if p.Input.Scoped {
-		moveSpeed *= ScopedMoveSpeedMultiplier
+	weapon := weaponDef(effectiveWeapon(p))
+	baseMoveSpeed := MoveSpeed * weapon.MoveSpeedMul
+	moveSpeed := baseMoveSpeed
+	if p.Input.Scoped && weapon.ScopedMoveMul > 0 {
+		moveSpeed *= weapon.ScopedMoveMul
 	}
 
 	var vx, vz float32
@@ -55,7 +57,7 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 	}
 	if !p.OnGround {
 		airborneSpeed := float32(math.Sqrt(float64(p.Vel.X*p.Vel.X + p.Vel.Z*p.Vel.Z)))
-		if airborneSpeed > MoveSpeed && hasHorizontalInput {
+		if airborneSpeed > baseMoveSpeed && hasHorizontalInput {
 			control := airControl * dt
 			if control > 1 {
 				control = 1
@@ -68,7 +70,7 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 				vx *= scale
 				vz *= scale
 			}
-		} else if airborneSpeed > MoveSpeed {
+		} else if airborneSpeed > baseMoveSpeed {
 			vx = p.Vel.X
 			vz = p.Vel.Z
 		}
