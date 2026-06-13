@@ -7,6 +7,21 @@ func laserUnlocked(p *Player) bool {
 	return p.Alive && p.Streak >= LaserUnlockStreak
 }
 
+// newShotTimes returns a per-weapon last-fired table with every slot set to t.
+func newShotTimes(t float64) [WeaponCount]float64 {
+	var times [WeaponCount]float64
+	for i := range times {
+		times[i] = t
+	}
+	return times
+}
+
+// reloadReadyAt is when the given weapon can next fire. Each weapon reloads on
+// its own clock, so switching weapons never resets another weapon's cooldown.
+func (p *Player) reloadReadyAt(weapon uint8) float64 {
+	return p.LastShotAt[weapon] + ReloadDelay
+}
+
 // effectiveWeapon resolves the weapon the player actually fires with, clamping a
 // requested laser back to the rifle when it is not unlocked.
 func effectiveWeapon(p *Player) uint8 {

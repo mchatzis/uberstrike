@@ -116,7 +116,7 @@ func (r *Room) ResetMatch() Snapshot {
 		player.Score = 0
 		player.Kills = 0
 		player.Deaths = 0
-		player.LastShotAt = -ReloadDelay
+		player.LastShotAt = newShotTimes(-ReloadDelay)
 		player.RespawnAt = 0
 		player.BotNextAt = 0
 		if player.BotKind == BotMoving {
@@ -163,12 +163,13 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		r.recordShotRejected(id, ShotRejectInvalidPlayer, Vec3{}, 0)
 		return ShootOutcome{RejectReason: ShotRejectInvalidPlayer}
 	}
+	weapon := effectiveWeapon(player)
 	if !player.Alive {
-		r.recordShotRejected(id, ShotRejectNotAlive, player.Pos, player.LastShotAt+ReloadDelay)
+		r.recordShotRejected(id, ShotRejectNotAlive, player.Pos, player.reloadReadyAt(weapon))
 		return ShootOutcome{RejectReason: ShotRejectNotAlive}
 	}
-	if r.Time-player.LastShotAt < ReloadDelay {
-		reloadReadyAt := player.LastShotAt + ReloadDelay
+	if r.Time < player.reloadReadyAt(weapon) {
+		reloadReadyAt := player.reloadReadyAt(weapon)
 		r.recordShotRejected(id, ShotRejectReload, player.Pos, reloadReadyAt)
 		return ShootOutcome{RejectReason: ShotRejectReload, ReloadReadyAt: reloadReadyAt}
 	}
@@ -187,11 +188,10 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 	}
 	origin := originPos.Add(Vec3{Y: EyeHeight})
 	direction := DirectionFromAngles(player.Input.Yaw, player.Input.Pitch)
-	weapon := effectiveWeapon(player)
 	velocity := direction.Mul(BulletSpeed)
 	shotID := r.nextShot
 	r.nextShot++
-	player.LastShotAt = r.Time
+	player.LastShotAt[weapon] = r.Time
 
 	shot := &Shot{
 		ID:       shotID,
@@ -336,7 +336,7 @@ func (r *Room) processRound() {
 		player.Kills = 0
 		player.Deaths = 0
 		player.RespawnAt = 0
-		player.LastShotAt = r.Time - ReloadDelay
+		player.LastShotAt = newShotTimes(r.Time - ReloadDelay)
 		r.recordSample(player)
 	}
 	r.events = append(r.events, Event{
@@ -393,7 +393,7 @@ func newPlayer(id PlayerID, name string, avatarID AvatarID, pos Vec3, isBot bool
 		OnGround:   true,
 		Health:     MaxHealth,
 		Alive:      true,
-		LastShotAt: -ReloadDelay,
+		LastShotAt: newShotTimes(-ReloadDelay),
 		IsBot:      isBot,
 		BotKind:    kind,
 	}
@@ -413,7 +413,7 @@ func snapshotPlayer(p *Player) PlayerSnapshot {
 		Health:        p.Health,
 		Alive:         p.Alive,
 		RespawnAt:     p.RespawnAt,
-		ReloadReadyAt: p.LastShotAt + ReloadDelay,
+		ReloadReadyAt: p.reloadReadyAt(effectiveWeapon(p)),
 		Score:         p.Score,
 		Kills:         p.Kills,
 		Deaths:        p.Deaths,

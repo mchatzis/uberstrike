@@ -247,7 +247,7 @@ func (r *Room) processRespawns() {
 		r.events = append(r.events, Event{
 			Type:            "player_respawned",
 			Time:            r.Time,
-			PlayerRespawned: &PlayerRespawnedEvent{Player: player.ID, Position: player.Pos, Health: player.Health, ReloadReadyAt: player.LastShotAt + ReloadDelay},
+			PlayerRespawned: &PlayerRespawnedEvent{Player: player.ID, Position: player.Pos, Health: player.Health, ReloadReadyAt: player.reloadReadyAt(effectiveWeapon(player))},
 		})
 	}
 }

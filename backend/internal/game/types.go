@@ -65,7 +65,7 @@ type Player struct {
 	Kills      int
 	Deaths     int
 	Streak     int
-	LastShotAt float64
+	LastShotAt [WeaponCount]float64
 	RespawnAt  float64
 	IsBot      bool
 	BotKind    BotKind
