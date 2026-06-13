@@ -440,7 +440,7 @@ function frame() {
     }
 
     inputAccumulator += dt;
-    const sendInterval = 1 / Math.min(30, rules.snapshot_rate || 30);
+    const sendInterval = 1 / Math.min(60, rules.snapshot_rate || 60);
     if (inputAccumulator >= sendInterval) {
       inputAccumulator = 0;
       sequence = (sequence + 1) >>> 0;
@@ -617,7 +617,7 @@ function snapshotReplayDuration(snapshotTime: number): number {
 }
 
 function inputSendInterval(): number {
-  return 1 / Math.min(30, rules?.snapshot_rate || 30);
+  return 1 / Math.min(60, rules?.snapshot_rate || 60);
 }
 
 function tryShoot() {
