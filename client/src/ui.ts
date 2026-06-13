@@ -39,6 +39,8 @@ export class Hud {
   private readonly messages: HTMLElement;
   private readonly debugOverlay: HTMLElement;
   private readonly damageFlash: HTMLElement;
+  private readonly deathOverlay: HTMLElement;
+  private damageFlashResetTimeout: number | undefined;
 
   constructor(root: HTMLElement, defaultSocketUrl: string) {
     this.root = root;
@@ -49,6 +51,7 @@ export class Hud {
         <div id="scope-overlay"></div>
         <div id="crosshair"><span></span></div>
         <div id="damage-flash"></div>
+        <div id="death-overlay"></div>
         <div id="pointer-hint">Click arena to focus</div>
 
         <section id="join-overlay" aria-label="Join game">
@@ -112,6 +115,7 @@ export class Hud {
     this.messages = this.required('messages');
     this.debugOverlay = this.required('debug-overlay');
     this.damageFlash = this.required('damage-flash');
+    this.deathOverlay = this.required('death-overlay');
 
     const elements = this.elements();
     elements.nameInput.value = window.localStorage.getItem('robot-sniper.name') || randomName();
@@ -158,9 +162,16 @@ export class Hud {
   }
 
   flashDamage() {
+    if (this.damageFlashResetTimeout !== undefined) {
+      window.clearTimeout(this.damageFlashResetTimeout);
+    }
     this.damageFlash.classList.remove('flash');
     void this.damageFlash.offsetWidth;
     this.damageFlash.classList.add('flash');
+    this.damageFlashResetTimeout = window.setTimeout(() => {
+      this.damageFlash.classList.remove('flash');
+      this.damageFlashResetTimeout = undefined;
+    }, 480);
   }
 
   message(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
@@ -182,6 +193,7 @@ export class Hud {
     this.roundTime.textContent = formatTime(data.snapshot?.round_time ?? 0);
     this.reloadStatus.textContent = reloadText(local, data.serverNow);
     this.respawnStatus.textContent = respawnText(local, data.serverNow);
+    this.deathOverlay.classList.toggle('visible', Boolean(local && !local.alive));
     this.renderScoreboard(data.snapshot, data.localPlayerId);
     this.renderDebug(data);
   }

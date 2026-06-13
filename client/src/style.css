@@ -49,6 +49,7 @@ select {
 #scope-overlay,
 #crosshair,
 #damage-flash,
+#death-overlay,
 #hud,
 #pointer-hint,
 #join-overlay {
@@ -375,11 +376,32 @@ select {
 #damage-flash {
   z-index: 12;
   background: rgb(255 53 48 / 0%);
-  transition: background 360ms ease-out;
 }
 
 #damage-flash.flash {
-  background: rgb(255 53 48 / 32%);
+  animation: damage-flash 480ms ease-out forwards;
+}
+
+@keyframes damage-flash {
+  0% {
+    background: rgb(255 53 48 / 32%);
+  }
+
+  100% {
+    background: rgb(255 53 48 / 0%);
+  }
+}
+
+#death-overlay {
+  z-index: 9;
+  background: rgb(14 18 22 / 42%);
+  backdrop-filter: grayscale(0.8) brightness(0.72);
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+#death-overlay.visible {
+  opacity: 1;
 }
 
 .name-label {
