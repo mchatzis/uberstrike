@@ -1,11 +1,12 @@
 import './style.css';
 import { AudioBus } from './audio';
 import { defaultSocketUrl, GameConnection, normalizeSocketUrl, nowSeconds } from './network';
-import { predictionFromSnapshot, reconcilePrediction, stepPrediction, type PredictionState } from './movement';
-import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, Rules, Snapshot } from './protocol';
+import { blendPredictionCorrection, predictionFromSnapshot, stepPrediction, type PredictionState } from './movement';
+import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnapshot, Rules, Snapshot } from './protocol';
 import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
 import { Hud } from './ui';
+import { clamp } from './vector';
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) {
@@ -26,11 +27,23 @@ let joined = false;
 let sequence = 0;
 let lastFrame = nowSeconds();
 let inputAccumulator = 0;
+let pendingInputs: PendingInput[] = [];
+let interpolationDelay = 0.16;
 let pointerLocked = false;
 let softFocused = false;
 let jumpBufferedUntil = 0;
 
 const JUMP_BUFFER_SECONDS = 0.14;
+const MIN_INTERPOLATION_DELAY = 0.12;
+const MAX_INTERPOLATION_DELAY = 0.28;
+const INTERPOLATION_DELAY_PADDING = 0.04;
+const MAX_REPLAY_SECONDS = 0.35;
+const MAX_PENDING_INPUTS = 180;
+
+interface PendingInput {
+  input: PlayerInput;
+  serverTime: number | null;
+}
 
 const keys = {
   forward: false,
@@ -75,6 +88,7 @@ ui.joinForm.addEventListener('submit', (event) => {
   rules = undefined;
   localPlayerId = undefined;
   prediction = null;
+  pendingInputs = [];
   snapshots.reset();
   connection.join(socketUrl, playerName, avatarId);
 });
@@ -195,6 +209,10 @@ function handleJoined(message: JoinedMessage) {
   arena = message.arena;
   rules = message.rules;
   localPlayerId = message.player_id;
+  sequence = 0;
+  inputAccumulator = 0;
+  pendingInputs = [];
+  interpolationDelay = 0.16;
   snapshots.reset(message.snapshot, nowSeconds());
   const local = snapshots.localPlayer(localPlayerId);
   if (local) {
@@ -219,9 +237,12 @@ function handleSnapshot(snapshot: Snapshot) {
   }
   if (!prediction || prediction.alive !== local.alive) {
     prediction = predictionFromSnapshot(local);
+    pendingInputs = [];
     aim.yaw = local.yaw;
     aim.pitch = local.pitch;
+    return;
   }
+  reconcileLocalPrediction(local, snapshot.time);
 }
 
 function handleEvents(events: GameEvent[]) {
@@ -328,7 +349,6 @@ function frame() {
     const input = currentInput(sequence);
     if (local?.alive) {
       prediction = prediction ? stepPrediction(prediction, input, arena, rules, dt) : predictionFromSnapshot(local);
-      prediction = reconcilePrediction(prediction, local, dt);
     } else if (local) {
       prediction = predictionFromSnapshot(local);
     }
@@ -338,13 +358,15 @@ function frame() {
     if (inputAccumulator >= sendInterval) {
       inputAccumulator = 0;
       sequence = (sequence + 1) >>> 0;
-      connection.sendInput(currentInput(sequence));
+      const sentInput = currentInput(sequence);
+      rememberPendingInput(sentInput);
+      connection.sendInput(sentInput);
     }
   }
 
   const snapshot = snapshots.latest();
   const serverNow = estimatedServerNow();
-  const renderTime = snapshot ? (serverNow ?? snapshot.time) - 0.1 : 0;
+  const renderTime = snapshot ? (serverNow ?? snapshot.time) - updateInterpolationDelay(dt, serverNow, snapshot.time) : 0;
   const players = snapshot ? snapshots.interpolatedPlayers(renderTime) : [];
   const scoped = joined && inputFocused() && aim.scoped;
   hud.setScoped(scoped);
@@ -375,6 +397,89 @@ function currentInput(inputSequence: number): PlayerInput {
     pitch: aim.pitch,
     sequence: inputSequence,
   };
+}
+
+function rememberPendingInput(input: PlayerInput) {
+  pendingInputs.push({
+    input,
+    serverTime: connection.estimatedServerTime(),
+  });
+  if (pendingInputs.length > MAX_PENDING_INPUTS) {
+    pendingInputs.splice(0, pendingInputs.length - MAX_PENDING_INPUTS);
+  }
+}
+
+function reconcileLocalPrediction(authoritative: PlayerSnapshot, snapshotTime: number) {
+  if (!arena || !rules) {
+    return;
+  }
+  if (!authoritative.alive) {
+    prediction = predictionFromSnapshot(authoritative);
+    pendingInputs = [];
+    return;
+  }
+
+  pendingInputs = pendingInputs.filter((pending) => pending.input.sequence > authoritative.sequence);
+  const corrected = replayPendingInputs(authoritative, snapshotTime);
+  prediction = prediction ? blendPredictionCorrection(prediction, corrected) : corrected;
+}
+
+function replayPendingInputs(authoritative: PlayerSnapshot, snapshotTime: number): PredictionState {
+  if (!arena || !rules) {
+    return predictionFromSnapshot(authoritative);
+  }
+
+  let replayed = predictionFromSnapshot(authoritative);
+  const serverNow = connection.estimatedServerTime() ?? snapshotTime;
+  const replayEnd = Math.max(snapshotTime, Math.min(serverNow, snapshotTime + MAX_REPLAY_SECONDS));
+  let cursor = snapshotTime;
+  const inputs = pendingInputs.filter((pending) => pending.input.sequence > authoritative.sequence);
+
+  if (inputs.length === 0) {
+    return stepPredictionForDuration(replayed, currentInput(sequence), replayEnd - cursor);
+  }
+
+  inputs.forEach((pending, index) => {
+    const nextServerTime = inputs[index + 1]?.serverTime ?? replayEnd;
+    const start = clamp(pending.serverTime ?? cursor, cursor, replayEnd);
+    const end = clamp(nextServerTime, start, replayEnd);
+    if (start > cursor) {
+      replayed = stepPredictionForDuration(replayed, pending.input, start - cursor);
+      cursor = start;
+    }
+    if (end > cursor) {
+      replayed = stepPredictionForDuration(replayed, pending.input, end - cursor);
+      cursor = end;
+    }
+  });
+
+  if (cursor < replayEnd) {
+    replayed = stepPredictionForDuration(replayed, currentInput(sequence), replayEnd - cursor);
+  }
+  return replayed;
+}
+
+function stepPredictionForDuration(state: PredictionState, input: PlayerInput, duration: number): PredictionState {
+  if (!arena || !rules || duration <= 0) {
+    return state;
+  }
+  const maxStep = 1 / Math.max(1, rules.tick_rate || 60);
+  let replayed = state;
+  let remaining = Math.min(duration, MAX_REPLAY_SECONDS);
+  while (remaining > 0) {
+    const step = Math.min(maxStep, remaining);
+    replayed = stepPrediction(replayed, input, arena, rules, step);
+    remaining -= step;
+  }
+  return replayed;
+}
+
+function updateInterpolationDelay(dt: number, serverNow: number | null, snapshotTime: number): number {
+  const snapshotDelay = serverNow === null ? nowSeconds() - snapshots.latestReceivedAt() : serverNow - snapshotTime;
+  const target = clamp(snapshotDelay + INTERPOLATION_DELAY_PADDING, MIN_INTERPOLATION_DELAY, MAX_INTERPOLATION_DELAY);
+  const response = target > interpolationDelay ? 8 : 1.4;
+  interpolationDelay += (target - interpolationDelay) * clamp(dt * response, 0, 1);
+  return interpolationDelay;
 }
 
 function tryShoot() {

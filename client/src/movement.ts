@@ -19,6 +19,35 @@ export const predictionFromSnapshot = (player: PlayerSnapshot): PredictionState 
   alive: player.alive,
 });
 
+export const blendPredictionCorrection = (
+  predicted: PredictionState,
+  corrected: PredictionState,
+  correctionAlpha = 0.18,
+): PredictionState => {
+  if (!corrected.alive) {
+    return corrected;
+  }
+
+  const error = distanceSquared(predicted.position, corrected.position);
+  if (error > 64) {
+    return corrected;
+  }
+
+  const alpha = clamp(correctionAlpha, 0, error > 1 ? 0.45 : 0.2);
+  return {
+    position: lerpVec3(predicted.position, corrected.position, alpha),
+    velocity: {
+      x: corrected.velocity.x,
+      y: Math.abs(predicted.position.y - corrected.position.y) > 1 ? corrected.velocity.y : predicted.velocity.y,
+      z: corrected.velocity.z,
+    },
+    yaw: predicted.yaw,
+    pitch: predicted.pitch,
+    onGround: corrected.onGround || predicted.onGround,
+    alive: corrected.alive,
+  };
+};
+
 export const reconcilePrediction = (
   predicted: PredictionState,
   authoritative: PlayerSnapshot,
