@@ -14,10 +14,18 @@ export interface Aabb {
   max: Vec3;
 }
 
+export interface JumpPad {
+  position: Vec3;
+  radius: number;
+  jump_speed: number;
+  launch_velocity?: Vec3;
+}
+
 export interface Arena {
   bounds: Aabb;
   obstacles: Aabb[];
   spawns: Vec3[];
+  jump_pads?: JumpPad[];
   fog: {
     near: number;
     far: number;

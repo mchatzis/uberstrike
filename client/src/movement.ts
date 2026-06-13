@@ -1,6 +1,8 @@
 import type { Arena, PlayerInput, PlayerSnapshot, Rules, Vec3 } from './protocol';
 import { cloneVec3, clamp, distanceSquared, lerpVec3, vec3 } from './vector';
 
+const AIR_CONTROL = 6;
+
 export interface PredictionState {
   position: Vec3;
   velocity: Vec3;
@@ -93,20 +95,25 @@ export const stepPrediction = (
   const cosYaw = Math.cos(input.yaw);
   let vx = 0;
   let vz = 0;
+  let hasHorizontalInput = false;
 
   if (input.forward) {
+    hasHorizontalInput = true;
     vx += moveSpeed * sinYaw;
     vz += moveSpeed * cosYaw;
   }
   if (input.back) {
+    hasHorizontalInput = true;
     vx -= moveSpeed * sinYaw;
     vz -= moveSpeed * cosYaw;
   }
   if (input.left) {
+    hasHorizontalInput = true;
     vx += moveSpeed * cosYaw;
     vz -= moveSpeed * sinYaw;
   }
   if (input.right) {
+    hasHorizontalInput = true;
     vx -= moveSpeed * cosYaw;
     vz += moveSpeed * sinYaw;
   }
@@ -116,6 +123,23 @@ export const stepPrediction = (
     const scale = moveSpeed / horizontalSpeed;
     vx *= scale;
     vz *= scale;
+  }
+  if (!state.onGround) {
+    const airborneSpeed = Math.sqrt(state.velocity.x * state.velocity.x + state.velocity.z * state.velocity.z);
+    if (airborneSpeed > rules.move_speed && hasHorizontalInput) {
+      const control = Math.min(AIR_CONTROL * dt, 1);
+      vx = state.velocity.x + vx * control;
+      vz = state.velocity.z + vz * control;
+      const controlledSpeed = Math.sqrt(vx * vx + vz * vz);
+      if (controlledSpeed > airborneSpeed && controlledSpeed > 0) {
+        const scale = airborneSpeed / controlledSpeed;
+        vx *= scale;
+        vz *= scale;
+      }
+    } else if (airborneSpeed > rules.move_speed) {
+      vx = state.velocity.x;
+      vz = state.velocity.z;
+    }
   }
 
   let vy = state.velocity.y - rules.gravity * dt;
@@ -141,6 +165,14 @@ export const stepPrediction = (
   position = clampToArena(yResult.position, arena, rules);
   vy = yResult.vy;
   onGround = yResult.onGround;
+  if (onGround) {
+    const jumpPadResult = applyJumpPads(position, vx, vy, vz, arena);
+    position = jumpPadResult.position;
+    vx = jumpPadResult.vx;
+    vy = jumpPadResult.vy;
+    vz = jumpPadResult.vz;
+    onGround = jumpPadResult.onGround;
+  }
 
   return {
     position,
@@ -226,3 +258,25 @@ const clampToArena = (position: Vec3, arena: Arena, rules: Rules): Vec3 => ({
   y: clamp(position.y, arena.bounds.min.y, arena.bounds.max.y - rules.player_height),
   z: clamp(position.z, arena.bounds.min.z + rules.player_half_depth, arena.bounds.max.z - rules.player_half_depth),
 });
+
+const applyJumpPads = (position: Vec3, vx: number, vy: number, vz: number, arena: Arena) => {
+  for (const pad of arena.jump_pads ?? []) {
+    if (Math.abs(position.y - pad.position.y) > 0.25) {
+      continue;
+    }
+    const dx = position.x - pad.position.x;
+    const dz = position.z - pad.position.z;
+    if (dx * dx + dz * dz <= pad.radius * pad.radius) {
+      const launch = pad.launch_velocity;
+      const hasLaunch = launch && (launch.x !== 0 || launch.y !== 0 || launch.z !== 0);
+      return {
+        position: { ...position, y: pad.position.y + 0.05 },
+        vx: hasLaunch ? launch.x : vx,
+        vy: hasLaunch ? launch.y : pad.jump_speed,
+        vz: hasLaunch ? launch.z : vz,
+        onGround: false,
+      };
+    }
+  }
+  return { position, vx, vy, vz, onGround: true };
+};

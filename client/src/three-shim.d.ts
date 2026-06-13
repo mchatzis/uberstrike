@@ -23,8 +23,13 @@ declare module 'three' {
     project(camera: PerspectiveCamera): this;
   }
 
+  export class Quaternion {
+    setFromUnitVectors(from: Vector3, to: Vector3): this;
+  }
+
   export class Object3D {
     position: Vector3;
+    quaternion: Quaternion;
     rotation: { x: number; y: number; z: number };
     scale: { setScalar(value: number): void };
     visible: boolean;
@@ -59,6 +64,8 @@ declare module 'three' {
   }
 
   export class Fog {
+    near: number;
+    far: number;
     constructor(color: number, near?: number, far?: number);
   }
 

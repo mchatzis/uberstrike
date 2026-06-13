@@ -71,6 +71,7 @@ export class GameRenderer {
   private readonly flashes: FlashVisual[] = [];
   private readonly labelLayer: HTMLElement;
   private robotTemplate: RobotTemplate | null = null;
+  private arenaFog: Arena['fog'] | null = null;
   private rules: Rules | undefined;
 
   constructor(container: HTMLElement, labelLayer: HTMLElement) {
@@ -103,6 +104,7 @@ export class GameRenderer {
 
   setArena(arena: Arena, rules: Rules) {
     this.rules = rules;
+    this.arenaFog = arena.fog;
     this.clearGroup(this.arenaGroup);
     this.scene.fog = new THREE.Fog(0xb8bec2, arena.fog.near, arena.fog.far);
 
@@ -156,15 +158,38 @@ export class GameRenderer {
       this.arenaGroup.add(edges);
     });
 
-    arena.spawns.forEach((spawn) => {
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(1.3, 1.85, 24),
-        new THREE.MeshBasicMaterial({ color: 0xe9c84f, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(spawn.x, spawn.y + 0.08, spawn.z);
-      this.arenaGroup.add(ring);
+    arena.jump_pads?.forEach((pad) => {
+      const radii = [pad.radius * 0.5, pad.radius * 0.75, pad.radius];
+      const launch = pad.launch_velocity;
+      const launchHorizontal = launch ? Math.hypot(launch.x, launch.z) : 0;
+      const launchNormal =
+        launch && launchHorizontal > 0
+          ? new THREE.Vector3(
+              (launch.x / launchHorizontal) * Math.sin(0.36),
+              Math.cos(0.36),
+              (launch.z / launchHorizontal) * Math.sin(0.36),
+            ).normalize()
+          : null;
+      radii.forEach((radius, index) => {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(radius * 0.72, radius, 42),
+          new THREE.MeshBasicMaterial({
+            color: 0x41c7ff,
+            transparent: true,
+            opacity: 0.72 - index * 0.12,
+            side: THREE.DoubleSide,
+          }),
+        );
+        if (launchNormal) {
+          ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), launchNormal);
+        } else {
+          ring.rotation.x = -Math.PI / 2;
+        }
+        ring.position.set(pad.position.x, pad.position.y + 0.08 + index * 0.32, pad.position.z);
+        this.arenaGroup.add(ring);
+      });
     });
+
   }
 
   update(frame: RenderFrame) {
@@ -205,6 +230,7 @@ export class GameRenderer {
       this.camera.fov += (targetFov - this.camera.fov) * 0.22;
       this.camera.updateProjectionMatrix();
     }
+    this.updateScopedFog(scoped);
 
     if (!local || !this.rules) {
       return;
@@ -217,6 +243,15 @@ export class GameRenderer {
       local.position.y + eye + direction.y,
       local.position.z + direction.z,
     );
+  }
+
+  private updateScopedFog(scoped: boolean) {
+    if (!this.arenaFog || !(this.scene.fog instanceof THREE.Fog)) {
+      return;
+    }
+    const targetFar = scoped ? this.arenaFog.far * 2 : this.arenaFog.far;
+    this.scene.fog.far += (targetFar - this.scene.fog.far) * 0.22;
+    this.scene.fog.near += (this.arenaFog.near - this.scene.fog.near) * 0.22;
   }
 
   private updatePlayers(players: PlayerSnapshot[], localPlayerId: PlayerId | undefined) {

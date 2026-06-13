@@ -2,6 +2,8 @@ package game
 
 import "math"
 
+const airControl = float32(6)
+
 func stepPlayer(p *Player, arena Arena, dt float32) {
 	if !p.Alive {
 		return
@@ -16,22 +18,27 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 	}
 
 	var vx, vz float32
+	hasHorizontalInput := false
 	sinYaw := float32(math.Sin(float64(p.Yaw)))
 	cosYaw := float32(math.Cos(float64(p.Yaw)))
 
 	if p.Input.Forward {
+		hasHorizontalInput = true
 		vx += moveSpeed * sinYaw
 		vz += moveSpeed * cosYaw
 	}
 	if p.Input.Back {
+		hasHorizontalInput = true
 		vx -= moveSpeed * sinYaw
 		vz -= moveSpeed * cosYaw
 	}
 	if p.Input.Left {
+		hasHorizontalInput = true
 		vx += moveSpeed * cosYaw
 		vz -= moveSpeed * sinYaw
 	}
 	if p.Input.Right {
+		hasHorizontalInput = true
 		vx -= moveSpeed * cosYaw
 		vz += moveSpeed * sinYaw
 	}
@@ -41,6 +48,26 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 		scale := moveSpeed / speed
 		vx *= scale
 		vz *= scale
+	}
+	if !p.OnGround {
+		airborneSpeed := float32(math.Sqrt(float64(p.Vel.X*p.Vel.X + p.Vel.Z*p.Vel.Z)))
+		if airborneSpeed > MoveSpeed && hasHorizontalInput {
+			control := airControl * dt
+			if control > 1 {
+				control = 1
+			}
+			vx = p.Vel.X + vx*control
+			vz = p.Vel.Z + vz*control
+			speed = float32(math.Sqrt(float64(vx*vx + vz*vz)))
+			if speed > airborneSpeed && speed > 0 {
+				scale := airborneSpeed / speed
+				vx *= scale
+				vz *= scale
+			}
+		} else if airborneSpeed > MoveSpeed {
+			vx = p.Vel.X
+			vz = p.Vel.Z
+		}
 	}
 
 	vy := p.Vel.Y - Gravity*dt
@@ -59,9 +86,30 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 	pos.Y += vy * dt
 	pos, vy, p.OnGround = resolveY(pos, vy*dt, vy, arena)
 	pos = clampToArena(pos, arena)
+	if p.OnGround {
+		pos, vx, vy, vz, p.OnGround = applyJumpPads(pos, vx, vy, vz, arena)
+	}
 
 	p.Pos = pos
 	p.Vel = Vec3{X: vx, Y: vy, Z: vz}
+}
+
+func applyJumpPads(pos Vec3, vx, vy, vz float32, arena Arena) (Vec3, float32, float32, float32, bool) {
+	for _, pad := range arena.JumpPads {
+		if float32(math.Abs(float64(pos.Y-pad.Position.Y))) > 0.25 {
+			continue
+		}
+		dx := pos.X - pad.Position.X
+		dz := pos.Z - pad.Position.Z
+		if dx*dx+dz*dz <= pad.Radius*pad.Radius {
+			pos.Y = pad.Position.Y + 0.05
+			if pad.LaunchVelocity.Y != 0 || pad.LaunchVelocity.X != 0 || pad.LaunchVelocity.Z != 0 {
+				return pos, pad.LaunchVelocity.X, pad.LaunchVelocity.Y, pad.LaunchVelocity.Z, false
+			}
+			return pos, vx, pad.JumpSpeed, vz, false
+		}
+	}
+	return pos, vx, vy, vz, true
 }
 
 func resolveX(pos Vec3, dx float32, arena Arena) Vec3 {
