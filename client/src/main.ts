@@ -319,7 +319,7 @@ function handleShotResolved(event: GameEvent) {
 
   if (resolved.result === 'hit_head') {
     audio.play('headshot');
-  } else if (resolved.result === 'hit_body' || resolved.result === 'hit_world') {
+  } else if (resolved.result === 'hit_body') {
     audio.play('impact');
   }
 

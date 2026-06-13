@@ -212,16 +212,17 @@ export class Hud {
     const rttAvg = formatMs(debug.rttAvgMs);
     const rttMax = formatMs(debug.rttMaxMs);
     const jitter = formatMs(debug.rttJitterMs);
-    const age = formatSecondsAsMs(data.snapshotAge);
-    const ageAvg = formatSecondsAsMs(data.snapshotAgeAvg);
-    const ageMax = formatSecondsAsMs(data.snapshotAgeMax);
+    const age = formatSecondsAsMs(data.snapshotAge, 5);
+    const ageAvg = formatSecondsAsMs(data.snapshotAgeAvg, 5);
+    const ageMax = formatSecondsAsMs(data.snapshotAgeMax, 5);
     const interpolation = formatSecondsAsMs(data.interpolationDelay);
     this.debugOverlay.textContent = [
       `conn ${debug.state}`,
       `rtt ${rtt} avg ${rttAvg}`,
       `rtt max ${rttMax} jitter ${jitter}`,
       `offset ${offset}`,
-      `snapshot ${age} avg ${ageAvg}`,
+      `snapshot     ${age}`,
+      `snapshot avg ${ageAvg}`,
       `snapshot max ${ageMax}`,
       `render delay ${interpolation}`,
       `local ${data.localPlayerId ?? '--'}`,
@@ -269,7 +270,9 @@ const formatTime = (seconds: number): string => {
 
 const formatMs = (milliseconds: number | null): string => (milliseconds === null ? '--' : `${Math.round(milliseconds)}ms`);
 
-const formatSecondsAsMs = (seconds: number | null): string =>
-  seconds === null ? '--' : `${Math.max(0, seconds * 1000).toFixed(0)}ms`;
+const formatSecondsAsMs = (seconds: number | null, width = 0): string => {
+  const value = seconds === null ? '--' : `${Math.max(0, seconds * 1000).toFixed(0)}ms`;
+  return width > 0 ? value.padStart(width, ' ') : value;
+};
 
 const randomName = () => `Sniper${Math.floor(100 + Math.random() * 900)}`;

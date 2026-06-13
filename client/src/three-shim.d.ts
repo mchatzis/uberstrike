@@ -16,6 +16,8 @@ declare module 'three' {
     copy(v: Vector3): this;
     clone(): Vector3;
     add(v: Vector3): this;
+    sub(v: Vector3): this;
+    length(): number;
     normalize(): this;
     multiplyScalar(scalar: number): this;
     project(camera: PerspectiveCamera): this;
@@ -29,6 +31,7 @@ declare module 'three' {
     children: Object3D[];
     add(...objects: Object3D[]): this;
     remove(...objects: Object3D[]): this;
+    clone(recursive?: boolean): this;
     traverse(callback: (object: Object3D) => void): void;
   }
 
@@ -74,6 +77,7 @@ declare module 'three' {
   }
 
   export class Material {
+    clone(): this;
     dispose(): void;
   }
 
@@ -101,6 +105,7 @@ declare module 'three' {
   }
 
   export class BufferGeometry {
+    clone(): this;
     dispose(): void;
     setAttribute(name: string, attribute: BufferAttribute): this;
     getAttribute(name: string): BufferAttribute;
@@ -165,5 +170,39 @@ declare module 'three' {
 
   export class Box3Helper extends Object3D {
     constructor(box: Box3, color?: number);
+  }
+
+  export class AnimationClip {
+    name: string;
+  }
+
+  export class AnimationAction {
+    play(): this;
+    stop(): this;
+  }
+
+  export class AnimationMixer {
+    timeScale: number;
+    constructor(root: Object3D);
+    clipAction(clip: AnimationClip): AnimationAction;
+    update(deltaTime: number): void;
+  }
+}
+
+declare module 'three/examples/jsm/loaders/GLTFLoader.js' {
+  import { AnimationClip, Group } from 'three';
+
+  export interface GLTF {
+    scene: Group;
+    animations: AnimationClip[];
+  }
+
+  export class GLTFLoader {
+    load(
+      url: string,
+      onLoad: (gltf: GLTF) => void,
+      onProgress?: (event: ProgressEvent) => void,
+      onError?: (event: unknown) => void,
+    ): void;
   }
 }

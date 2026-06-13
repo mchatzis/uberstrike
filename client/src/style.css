@@ -360,9 +360,7 @@ select {
 #scope-overlay {
   display: none;
   z-index: 7;
-  background:
-    radial-gradient(circle at center, transparent 0 30%, rgb(0 0 0 / 30%) 45%, rgb(0 0 0 / 86%) 72%),
-    url("/sniper-scope.svg") center / contain no-repeat;
+  background: url("/sniper-scope.svg") center / cover no-repeat;
 }
 
 #scope-overlay.visible {

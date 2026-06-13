@@ -12,7 +12,7 @@ primary_region = "lhr"
 [env]
   ADDR = ":8080"
   ALLOWED_ORIGINS = "https://shoot.maicl.uk"
-  CLIENT_IDLE_TIMEOUT = "30s"
+  CLIENT_IDLE_TIMEOUT = "1m"
   DEBUG_ENDPOINTS = "false"
 
 [http_service]

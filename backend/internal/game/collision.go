@@ -9,15 +9,15 @@ func playerAABB(pos Vec3) AABB {
 
 func playerBodyAABB(pos Vec3) AABB {
 	return AABB{
-		Min: Vec3{X: pos.X - PlayerHalfWidth, Y: pos.Y, Z: pos.Z - PlayerHalfDepth},
-		Max: Vec3{X: pos.X + PlayerHalfWidth, Y: pos.Y + 2.7, Z: pos.Z + PlayerHalfDepth},
+		Min: Vec3{X: pos.X - 0.9, Y: pos.Y, Z: pos.Z - 0.75},
+		Max: Vec3{X: pos.X + 0.9, Y: pos.Y + PlayerHeight, Z: pos.Z + 0.75},
 	}
 }
 
 func playerHeadAABB(pos Vec3) AABB {
 	return AABB{
-		Min: Vec3{X: pos.X - 0.65, Y: pos.Y + 2.9, Z: pos.Z - 0.65},
-		Max: Vec3{X: pos.X + 0.65, Y: pos.Y + 4.5, Z: pos.Z + 0.65},
+		Min: Vec3{X: pos.X - 1.0, Y: pos.Y + 2.6, Z: pos.Z - 1.0},
+		Max: Vec3{X: pos.X + 1.0, Y: pos.Y + 4.6, Z: pos.Z + 1.0},
 	}
 }
 

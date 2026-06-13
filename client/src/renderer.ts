@@ -1,12 +1,19 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Arena, PlayerId, PlayerSnapshot, Rules, ShotSnapshot, Vec3 } from './protocol';
 import type { PredictionState } from './movement';
 import { aabbCenter, aabbSize, directionFromAngles } from './vector';
 
 interface PlayerVisual {
   group: THREE.Group;
-  bodyMaterial: THREE.MeshStandardMaterial;
-  headMaterial: THREE.MeshStandardMaterial;
+  modelRoot: THREE.Group;
+  modelKind: 'robot' | 'fallback';
+  materials: THREE.Material[];
+  mixer: THREE.AnimationMixer | null;
+  idleAction: THREE.AnimationAction | null;
+  walkingAction: THREE.AnimationAction | null;
+  activeAction: THREE.AnimationAction | null;
+  lastPosition: THREE.Vector3 | null;
   label: HTMLDivElement;
 }
 
@@ -30,6 +37,14 @@ interface FlashVisual {
   bornAt: number;
   duration: number;
 }
+
+interface RobotTemplate {
+  scene: THREE.Group;
+  idleClip: THREE.AnimationClip | null;
+  walkingClip: THREE.AnimationClip | null;
+}
+
+const ROBOT_ANIMATION_SPEED = 0.45;
 
 export interface RenderFrame {
   local: PredictionState | null;
@@ -55,6 +70,7 @@ export class GameRenderer {
   private readonly impacts: ImpactVisual[] = [];
   private readonly flashes: FlashVisual[] = [];
   private readonly labelLayer: HTMLElement;
+  private robotTemplate: RobotTemplate | null = null;
   private rules: Rules | undefined;
 
   constructor(container: HTMLElement, labelLayer: HTMLElement) {
@@ -81,6 +97,7 @@ export class GameRenderer {
 
     this.camera.position.set(0, 28, -55);
     this.camera.lookAt(0, 10, 0);
+    this.loadRobotTemplate();
     window.addEventListener('resize', this.resize);
   }
 
@@ -211,14 +228,16 @@ export class GameRenderer {
         return;
       }
       const visual = this.ensurePlayer(player);
+      if (this.robotTemplate && visual.modelKind !== 'robot') {
+        this.replacePlayerModel(visual, player);
+      }
+      this.updatePlayerAnimation(visual, player);
       visual.group.position.set(player.position.x, player.position.y, player.position.z);
       visual.group.rotation.y = player.yaw;
       visual.group.visible = player.alive;
 
       const botTint = player.is_bot ? 0xffb44b : 0xaed7ff;
-      visual.bodyMaterial.color.setHex(player.alive ? botTint : 0x556066);
-      visual.bodyMaterial.opacity = player.alive ? 1 : 0.2;
-      visual.headMaterial.color.setHex(player.health < 45 ? 0xff786b : 0xf1f5f2);
+      this.tintPlayer(visual, player.health < 45 ? 0xff786b : botTint, player.alive ? 1 : 0.2);
       this.updateLabel(visual.label, player);
     });
 
@@ -235,6 +254,74 @@ export class GameRenderer {
       return existing;
     }
 
+    const group = new THREE.Group();
+    const model = this.createPlayerModel(player);
+    group.add(model.root);
+
+    this.playersGroup.add(group);
+
+    const label = document.createElement('div');
+    label.className = 'name-label';
+    this.labelLayer.appendChild(label);
+
+    const visual = {
+      group,
+      modelRoot: model.root,
+      modelKind: model.kind,
+      materials: this.collectMaterials(model.root),
+      mixer: null,
+      idleAction: null,
+      walkingAction: null,
+      activeAction: null,
+      lastPosition: null,
+      label,
+    };
+    this.configurePlayerAnimation(visual);
+    this.tintPlayer(visual, player.is_bot ? 0xffb44b : 0xaed7ff, 1);
+    this.playerVisuals.set(player.id, visual);
+    return visual;
+  }
+
+  private loadRobotTemplate() {
+    const loader = new GLTFLoader();
+    loader.load(
+      '/three/models/RobotExpressive.glb',
+      (gltf) => {
+        this.robotTemplate = {
+          scene: gltf.scene,
+          idleClip: gltf.animations.find((clip) => clip.name === 'Idle') ?? null,
+          walkingClip: gltf.animations.find((clip) => clip.name === 'Walking') ?? null,
+        };
+      },
+      undefined,
+      () => {
+        this.robotTemplate = null;
+      },
+    );
+  }
+
+  private createPlayerModel(player: PlayerSnapshot): { root: THREE.Group; kind: PlayerVisual['modelKind'] } {
+    if (this.robotTemplate) {
+      return { root: this.createRobotModel(), kind: 'robot' };
+    }
+    return { root: this.createFallbackModel(player), kind: 'fallback' };
+  }
+
+  private createRobotModel(): THREE.Group {
+    const model = this.robotTemplate?.scene.clone(true) ?? new THREE.Group();
+    model.scale.setScalar(1);
+    model.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.geometry = object.geometry.clone();
+        object.material = cloneMaterial(object.material);
+      }
+    });
+    return model;
+  }
+
+  private createFallbackModel(player: PlayerSnapshot): THREE.Group {
     const group = new THREE.Group();
     const height = this.rules?.player_height ?? 4.5;
     const halfWidth = this.rules?.player_half_width ?? 0.75;
@@ -275,16 +362,79 @@ export class GameRenderer {
     );
     feet.position.y = 0.08;
     group.add(feet);
+    return group;
+  }
 
-    this.playersGroup.add(group);
+  private replacePlayerModel(visual: PlayerVisual, player: PlayerSnapshot) {
+    visual.group.remove(visual.modelRoot);
+    this.disposeObject(visual.modelRoot);
+    visual.materials.forEach((material) => material.dispose());
+    const model = this.createPlayerModel(player);
+    visual.modelRoot = model.root;
+    visual.modelKind = model.kind;
+    visual.materials = this.collectMaterials(visual.modelRoot);
+    visual.mixer = null;
+    visual.idleAction = null;
+    visual.walkingAction = null;
+    visual.activeAction = null;
+    visual.lastPosition = null;
+    visual.group.add(visual.modelRoot);
+    this.configurePlayerAnimation(visual);
+    this.tintPlayer(visual, player.is_bot ? 0xffb44b : 0xaed7ff, player.alive ? 1 : 0.2);
+  }
 
-    const label = document.createElement('div');
-    label.className = 'name-label';
-    this.labelLayer.appendChild(label);
+  private configurePlayerAnimation(visual: PlayerVisual) {
+    if (visual.modelKind !== 'robot' || !this.robotTemplate) {
+      return;
+    }
+    const mixer = new THREE.AnimationMixer(visual.modelRoot);
+    mixer.timeScale = ROBOT_ANIMATION_SPEED;
+    const idleAction = this.robotTemplate.idleClip ? mixer.clipAction(this.robotTemplate.idleClip) : null;
+    const walkingAction = this.robotTemplate.walkingClip ? mixer.clipAction(this.robotTemplate.walkingClip) : null;
+    visual.mixer = mixer;
+    visual.idleAction = idleAction;
+    visual.walkingAction = walkingAction;
+    visual.activeAction = idleAction ?? walkingAction;
+    visual.activeAction?.play();
+  }
 
-    const visual = { group, bodyMaterial, headMaterial, label };
-    this.playerVisuals.set(player.id, visual);
-    return visual;
+  private updatePlayerAnimation(visual: PlayerVisual, player: PlayerSnapshot) {
+    if (!visual.mixer) {
+      return;
+    }
+    const currentPosition = new THREE.Vector3(player.position.x, player.position.y, player.position.z);
+    const speed = visual.lastPosition
+      ? currentPosition.clone().sub(visual.lastPosition).length() * Math.max(1, this.rules?.snapshot_rate ?? 30)
+      : 0;
+    visual.lastPosition = currentPosition;
+
+    const nextAction = player.alive && speed > 1 ? visual.walkingAction : visual.idleAction;
+    if (nextAction && visual.activeAction !== nextAction) {
+      visual.activeAction?.stop();
+      visual.activeAction = nextAction;
+      visual.activeAction.play();
+    }
+    visual.mixer.update(1 / Math.max(1, this.rules?.snapshot_rate ?? 30));
+  }
+
+  private collectMaterials(root: THREE.Object3D): THREE.Material[] {
+    const materials = new Set<THREE.Material>();
+    root.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        const meshMaterials = Array.isArray(object.material) ? object.material : [object.material];
+        meshMaterials.forEach((material) => materials.add(material));
+      }
+    });
+    return [...materials];
+  }
+
+  private tintPlayer(visual: PlayerVisual, color: number, opacity: number) {
+    visual.materials.forEach((material) => {
+      if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) {
+        material.color.setHex(color);
+        material.opacity = opacity;
+      }
+    });
   }
 
   private updateLabel(label: HTMLDivElement, player: PlayerSnapshot) {
@@ -311,13 +461,8 @@ export class GameRenderer {
       return;
     }
     this.playersGroup.remove(visual.group);
-    visual.group.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.geometry.dispose();
-      }
-    });
-    visual.bodyMaterial.dispose();
-    visual.headMaterial.dispose();
+    this.disposeObject(visual.group);
+    visual.materials.forEach((material) => material.dispose());
     visual.label.remove();
     this.playerVisuals.delete(id);
   }
@@ -432,13 +577,17 @@ export class GameRenderer {
     while (group.children.length > 0) {
       const child = group.children.pop();
       if (child) {
-        child.traverse((object) => {
-          if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments || object instanceof THREE.Line) {
-            object.geometry.dispose();
-          }
-        });
+        this.disposeObject(child);
       }
     }
+  }
+
+  private disposeObject(object: THREE.Object3D) {
+    object.traverse((child) => {
+      if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments || child instanceof THREE.Line) {
+        child.geometry.dispose();
+      }
+    });
   }
 
   private resize = () => {
@@ -447,3 +596,6 @@ export class GameRenderer {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   };
 }
+
+const cloneMaterial = (material: THREE.Material | THREE.Material[]): THREE.Material | THREE.Material[] =>
+  Array.isArray(material) ? material.map((item) => item.clone()) : material.clone();
