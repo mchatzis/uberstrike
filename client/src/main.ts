@@ -54,7 +54,7 @@ let selectedWeapon = WEAPON_RIFLE;
 const laserShotOrigins = new Map<number, Vec3>();
 
 const JUMP_BUFFER_SECONDS = 0.14;
-const MIN_INTERPOLATION_DELAY = 0.12;
+const MIN_INTERPOLATION_DELAY = 0.07;
 const MAX_INTERPOLATION_DELAY = 0.28;
 const INTERPOLATION_DELAY_PADDING = 0.04;
 const MAX_REPLAY_SECONDS = 0.6;

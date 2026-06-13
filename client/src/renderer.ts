@@ -237,7 +237,7 @@ export class GameRenderer {
   update(frame: RenderFrame) {
     this.scoped = frame.scoped;
     this.updateCamera(frame.local, frame.scoped);
-    this.updateViewModel(frame.local, frame.weapon, frame.scoped);
+    this.updateViewModel(frame.local, frame.weapon);
     this.updatePlayers(frame.players, frame.localPlayerId);
     this.updateShots(frame.shots, frame.localPlayerId, frame.serverNow);
     this.updateEffects(frame.serverNow);
@@ -329,7 +329,7 @@ export class GameRenderer {
     );
   }
 
-  private updateViewModel(local: PredictionState | null, weapon: number, scoped: boolean) {
+  private updateViewModel(local: PredictionState | null, weapon: number) {
     const alive = Boolean(local?.alive);
     this.viewModelRoot.visible = alive;
     this.rifleViewModel.visible = alive && weapon === WEAPON_RIFLE;

@@ -4,7 +4,7 @@ const (
 	ProtocolVersion = 1
 
 	TickRate     = 60
-	SnapshotRate = 30
+	SnapshotRate = 60
 
 	MaxPlayers   = 10
 	RoundSeconds = 5 * 60
