@@ -1,5 +1,6 @@
 import type { ConnectionDebug } from './network';
 import type { PlayerId, PlayerSnapshot, Snapshot } from './protocol';
+import { isMobileDevice } from './mobile-controls';
 
 interface HudData {
   connection: ConnectionDebug;
@@ -25,6 +26,13 @@ export interface UiElements {
   scopeOverlay: HTMLElement;
   crosshair: HTMLElement;
   pointerHint: HTMLElement;
+  gameShell: HTMLElement;
+  leftJoystickZone: HTMLElement;
+  rightJoystickZone: HTMLElement;
+  aimShootJoystickZone: HTMLElement;
+  jumpButton: HTMLButtonElement;
+  cancelScopeButton: HTMLButtonElement;
+  fullscreenButton: HTMLButtonElement;
 }
 
 export class Hud {
@@ -40,10 +48,17 @@ export class Hud {
   private readonly debugOverlay: HTMLElement;
   private readonly damageFlash: HTMLElement;
   private readonly deathOverlay: HTMLElement;
+  private readonly scoreboard: HTMLElement;
+  private readonly toggleScoreButton: HTMLButtonElement;
+  private readonly toggleDebugButton: HTMLButtonElement;
+  private readonly mobileHud: boolean;
+  private scorePanelVisible = false;
+  private debugPanelVisible = false;
   private damageFlashResetTimeout: number | undefined;
 
   constructor(root: HTMLElement, defaultSocketUrl: string) {
     this.root = root;
+    this.mobileHud = isMobileDevice();
     this.root.innerHTML = `
       <div id="game-shell">
         <div id="game-viewport"></div>
@@ -53,6 +68,20 @@ export class Hud {
         <div id="damage-flash"></div>
         <div id="death-overlay"></div>
         <div id="pointer-hint">Click arena to focus</div>
+
+        <div id="left-joystick-zone" class="joystick-zone"></div>
+        <div id="right-joystick-zone" class="joystick-zone"></div>
+        <div id="aim-shoot-joystick-zone" class="joystick-zone"></div>
+        <button id="jump-button" class="touch-button" type="button">Jump</button>
+        <button id="cancel-scope-button" type="button" aria-label="Cancel scope">⊗</button>
+        <button id="fullscreen-button" type="button" title="Enter full screen" aria-label="Enter full screen">
+          <img src="/fullscreen.svg" alt="" />
+        </button>
+
+        <div id="mobile-hud-controls">
+          <button id="toggle-score-button" type="button">Score</button>
+          <button id="toggle-debug-button" type="button">Debug</button>
+        </div>
 
         <section id="join-overlay" aria-label="Join game">
           <form id="join-form" autocomplete="off">
@@ -116,10 +145,17 @@ export class Hud {
     this.debugOverlay = this.required('debug-overlay');
     this.damageFlash = this.required('damage-flash');
     this.deathOverlay = this.required('death-overlay');
+    this.scoreboard = this.required('scoreboard');
+    this.toggleScoreButton = this.required('toggle-score-button') as HTMLButtonElement;
+    this.toggleDebugButton = this.required('toggle-debug-button') as HTMLButtonElement;
 
     const elements = this.elements();
     elements.nameInput.value = window.localStorage.getItem('robot-sniper.name') || randomName();
     elements.serverInput.value = defaultSocketUrl;
+
+    if (this.mobileHud) {
+      this.initializeMobileHudToggles();
+    }
   }
 
   elements(): UiElements {
@@ -135,11 +171,21 @@ export class Hud {
       scopeOverlay: this.required('scope-overlay'),
       crosshair: this.required('crosshair'),
       pointerHint: this.required('pointer-hint'),
+      gameShell: this.required('game-shell'),
+      leftJoystickZone: this.required('left-joystick-zone'),
+      rightJoystickZone: this.required('right-joystick-zone'),
+      aimShootJoystickZone: this.required('aim-shoot-joystick-zone'),
+      jumpButton: this.required('jump-button') as HTMLButtonElement,
+      cancelScopeButton: this.required('cancel-scope-button') as HTMLButtonElement,
+      fullscreenButton: this.required('fullscreen-button') as HTMLButtonElement,
     };
   }
 
   setJoined(joined: boolean) {
     this.elements().joinOverlay.classList.toggle('hidden', joined);
+    if (!joined) {
+      this.setMobilePanelVisibility(false, false);
+    }
   }
 
   setJoinStatus(message: string) {
@@ -221,6 +267,38 @@ export class Hud {
       row.append(name, score, kills, deaths);
       this.scoreboardBody.append(row);
     });
+  }
+
+  private initializeMobileHudToggles() {
+    this.bindMobileToggle(this.toggleScoreButton, () => {
+      this.setMobilePanelVisibility(!this.scorePanelVisible, false);
+    });
+    this.bindMobileToggle(this.toggleDebugButton, () => {
+      this.setMobilePanelVisibility(false, !this.debugPanelVisible);
+    });
+  }
+
+  private bindMobileToggle(button: HTMLButtonElement, onToggle: () => void) {
+    button.addEventListener('touchstart', (event) => {
+      event.preventDefault();
+      onToggle();
+    });
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      onToggle();
+    });
+  }
+
+  private setMobilePanelVisibility(scoreVisible: boolean, debugVisible: boolean) {
+    if (!this.mobileHud) {
+      return;
+    }
+    this.scorePanelVisible = scoreVisible;
+    this.debugPanelVisible = debugVisible;
+    this.scoreboard.classList.toggle('mobile-panel-visible', scoreVisible);
+    this.debugOverlay.classList.toggle('mobile-panel-visible', debugVisible);
+    this.toggleScoreButton.classList.toggle('active', scoreVisible);
+    this.toggleDebugButton.classList.toggle('active', debugVisible);
   }
 
   private renderDebug(data: HudData) {

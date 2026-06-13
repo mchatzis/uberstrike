@@ -7,6 +7,7 @@ import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
 import { Hud } from './ui';
 import { clamp, lerpVec3 } from './vector';
+import { MobileControls } from './mobile-controls';
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) {
@@ -18,6 +19,16 @@ const ui = hud.elements();
 const renderer = new GameRenderer(ui.viewport, ui.labelLayer);
 const audio = new AudioBus();
 const snapshots = new SnapshotStore();
+const mobileControls = new MobileControls({
+  shell: ui.gameShell,
+  leftJoystickZone: ui.leftJoystickZone,
+  rightJoystickZone: ui.rightJoystickZone,
+  aimShootJoystickZone: ui.aimShootJoystickZone,
+  jumpButton: ui.jumpButton,
+  cancelScopeButton: ui.cancelScopeButton,
+  fullscreenButton: ui.fullscreenButton,
+  onCancelScope: updateScopedAim,
+});
 
 const WEAPON_RIFLE = 0;
 const WEAPON_LASER = 1;
@@ -75,6 +86,7 @@ const aim = {
   scoped: false,
   scopeMouse: false,
   scopeKey: false,
+  scopeTouch: false,
 };
 
 const connection = new GameConnection({
@@ -99,6 +111,7 @@ ui.joinForm.addEventListener('submit', (event) => {
   ui.serverInput.value = socketUrl;
   hud.setJoinStatus('Connecting...');
   hud.setJoined(false);
+  mobileControls.setActive(false);
   joined = false;
   arena = undefined;
   rules = undefined;
@@ -112,6 +125,9 @@ ui.joinForm.addEventListener('submit', (event) => {
 });
 
 renderer.domElement.addEventListener('click', () => {
+  if (mobileControls.enabled) {
+    return;
+  }
   if (joined && !inputFocused()) {
     const requestPointerLock = renderer.domElement.requestPointerLock;
     if (typeof requestPointerLock !== 'function') {
@@ -224,6 +240,7 @@ window.addEventListener('blur', () => {
   jumpBufferedUntil = 0;
   clearScopedAim();
   softFocused = false;
+  mobileControls.reset();
 });
 
 requestAnimationFrame(frame);
@@ -251,7 +268,8 @@ function handleJoined(message: JoinedMessage) {
   joined = true;
   hud.setJoined(true);
   hud.setJoinStatus('');
-  hud.setPointerLocked(pointerLocked, true);
+  hud.setPointerLocked(inputFocused(), true);
+  mobileControls.setActive(true);
   hud.message('Joined arena', 'good');
   updateHud();
 }
@@ -386,6 +404,13 @@ function frame() {
   lastFrame = now;
 
   if (joined && arena && rules) {
+    if (mobileControls.enabled) {
+      mobileControls.applyFrame(keys, aim, dt);
+      updateScopedAim();
+      if (mobileControls.consumeShoot()) {
+        tryShoot();
+      }
+    }
     if (selectedWeapon === WEAPON_LASER && !laserAvailable()) {
       selectedWeapon = WEAPON_RIFLE;
     }
@@ -712,6 +737,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function inputFocused(): boolean {
+  if (mobileControls.enabled && joined) {
+    return true;
+  }
   return pointerLocked || softFocused;
 }
 
@@ -721,11 +749,13 @@ function enableSoftFocus() {
 }
 
 function updateScopedAim() {
-  aim.scoped = aim.scopeMouse || aim.scopeKey;
+  aim.scoped = aim.scopeMouse || aim.scopeKey || aim.scopeTouch;
 }
 
 function clearScopedAim() {
   aim.scopeMouse = false;
   aim.scopeKey = false;
+  aim.scopeTouch = false;
   aim.scoped = false;
+  mobileControls.cancelScope();
 }

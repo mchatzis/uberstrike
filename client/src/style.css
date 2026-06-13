@@ -36,6 +36,10 @@ select {
   background: #1d2225;
 }
 
+#game-viewport {
+  z-index: 1;
+}
+
 #game-viewport,
 #game-viewport canvas {
   position: fixed;
@@ -422,4 +426,181 @@ select {
   white-space: nowrap;
   overflow: hidden;
   text-shadow: 0 1px 2px rgb(0 0 0 / 72%);
+}
+
+.joystick-zone,
+.touch-button,
+#cancel-scope-button,
+#fullscreen-button {
+  display: none;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.joystick-zone {
+  position: fixed;
+  z-index: 25;
+  border-radius: 50%;
+  border: 2px solid rgb(95 232 255 / 30%);
+  background: rgb(6 12 18 / 18%);
+}
+
+#left-joystick-zone {
+  bottom: 30px;
+  left: 30px;
+  width: 80px;
+  height: 80px;
+}
+
+#right-joystick-zone {
+  bottom: 45px;
+  right: 135px;
+  width: 80px;
+  height: 80px;
+}
+
+#aim-shoot-joystick-zone {
+  bottom: 155px;
+  right: 75px;
+  width: 80px;
+  height: 80px;
+}
+
+.touch-button,
+#cancel-scope-button {
+  position: fixed;
+  z-index: 25;
+  color: #f8fbfc;
+  border: none;
+  border-radius: 999px;
+  background: rgb(0 102 255 / 80%);
+}
+
+.touch-button {
+  padding: 15px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+#jump-button {
+  bottom: 140px;
+  left: 40px;
+}
+
+#cancel-scope-button {
+  bottom: 120px;
+  left: 120px;
+  padding: 1px 8px;
+  font-size: xx-large;
+}
+
+#fullscreen-button {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 26;
+  padding: 6px;
+  border: none;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 60%);
+  cursor: pointer;
+}
+
+#fullscreen-button img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+}
+
+body.mobile-device #crosshair,
+body.mobile-device #pointer-hint {
+  display: none !important;
+}
+
+body.mobile-device #game-shell.mobile-controls-visible #game-viewport {
+  pointer-events: none;
+}
+
+#game-shell.mobile-controls-visible .joystick-zone,
+#game-shell.mobile-controls-visible .touch-button,
+#game-shell.mobile-controls-visible #cancel-scope-button,
+#game-shell.mobile-controls-visible #fullscreen-button {
+  display: block;
+}
+
+#mobile-hud-controls {
+  display: none;
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  z-index: 26;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+body.mobile-device #mobile-hud-controls {
+  display: none;
+}
+
+body.mobile-device #game-shell.mobile-controls-visible #mobile-hud-controls {
+  display: flex;
+}
+
+.mobile-hud-toggle,
+#toggle-score-button,
+#toggle-debug-button {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 4px;
+  color: #f8fbfc;
+  background: rgb(0 0 0 / 60%);
+  font-size: 13px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+#toggle-score-button.active,
+#toggle-debug-button.active {
+  background: rgb(0 102 255 / 82%);
+}
+
+body.mobile-device #scoreboard,
+body.mobile-device #debug-overlay {
+  display: none;
+}
+
+body.mobile-device #scoreboard.mobile-panel-visible {
+  display: block;
+  pointer-events: auto;
+  top: 92px;
+  right: 10px;
+  left: auto;
+  width: min(286px, calc(100vw - 20px));
+  max-height: min(42vh, 320px);
+  overflow: auto;
+}
+
+body.mobile-device #debug-overlay.mobile-panel-visible {
+  display: block;
+  pointer-events: auto;
+  top: 92px;
+  left: 10px;
+  right: 10px;
+  bottom: auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  max-height: min(34vh, 260px);
+  overflow: auto;
+}
+
+body.mobile-device #vitals {
+  width: min(218px, calc(100vw - 120px));
+}
+
+body.mobile-device #messages {
+  top: 72px;
+  width: min(430px, calc(100vw - 24px));
 }
