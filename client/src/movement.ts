@@ -6,7 +6,7 @@ const AIR_CONTROL = 6;
 // snappier / closer to instant; lower = weightier. Must match moveAccel in the
 // server's movement.go. Bounding the per-tick velocity change is what smooths the
 // reconciliation tug on hard direction reversals.
-const MOVE_ACCEL = 240;
+const MOVE_ACCEL = 120;
 
 export interface PredictionState {
   position: Vec3;

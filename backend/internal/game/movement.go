@@ -6,7 +6,7 @@ const airControl = float32(6)
 
 // moveAccel is ground acceleration (units/sec^2) toward the input target velocity.
 // Must match MOVE_ACCEL in the client's movement.ts so prediction and authority agree.
-const moveAccel = float32(240)
+const moveAccel = float32(120)
 
 func stepPlayer(p *Player, arena Arena, dt float32) {
 	if !p.Alive {
