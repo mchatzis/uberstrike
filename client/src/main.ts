@@ -439,6 +439,7 @@ function frame() {
     localPlayerId,
     serverNow: serverNow ?? snapshot?.time ?? 0,
     scoped,
+    weapon: selectedWeapon,
   });
 
   const moving = keys.forward || keys.back || keys.left || keys.right;

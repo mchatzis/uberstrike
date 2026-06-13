@@ -48,6 +48,9 @@ interface BeamVisual {
 }
 
 const LASER_COLOR = 0xb44cff;
+const ROBOT_ACCENT = 0xaed7ff;
+const TOY_ORANGE = 0xffb44b;
+const PULSE_CYAN = 0x5fe8ff;
 
 interface RobotTemplate {
   scene: THREE.Group;
@@ -56,6 +59,9 @@ interface RobotTemplate {
 }
 
 const ROBOT_ANIMATION_SPEED = 0.45;
+const WEAPON_RIFLE = 0;
+const WEAPON_LASER = 1;
+const VIEWMODEL_SCALE = 0.68;
 
 export interface RenderFrame {
   local: PredictionState | null;
@@ -64,6 +70,7 @@ export interface RenderFrame {
   localPlayerId: PlayerId | undefined;
   serverNow: number;
   scoped: boolean;
+  weapon: number;
 }
 
 export class GameRenderer {
@@ -82,6 +89,9 @@ export class GameRenderer {
   private readonly flashes: FlashVisual[] = [];
   private readonly beams: BeamVisual[] = [];
   private readonly labelLayer: HTMLElement;
+  private readonly viewModelRoot = new THREE.Group();
+  private readonly rifleViewModel: THREE.Group;
+  private readonly laserViewModel: THREE.Group;
   private robotTemplate: RobotTemplate | null = null;
   private arenaFog: Arena['fog'] | null = null;
   private rules: Rules | undefined;
@@ -110,6 +120,11 @@ export class GameRenderer {
 
     this.camera.position.set(0, 28, -55);
     this.camera.lookAt(0, 10, 0);
+    this.rifleViewModel = this.createRifleViewModel();
+    this.laserViewModel = this.createLaserViewModel();
+    this.viewModelRoot.add(this.rifleViewModel, this.laserViewModel);
+    this.camera.add(this.viewModelRoot);
+    this.scene.add(this.camera);
     this.loadRobotTemplate();
     window.addEventListener('resize', this.resize);
   }
@@ -202,6 +217,7 @@ export class GameRenderer {
 
   update(frame: RenderFrame) {
     this.updateCamera(frame.local, frame.scoped);
+    this.updateViewModel(frame.local, frame.weapon, frame.scoped);
     this.updatePlayers(frame.players, frame.localPlayerId);
     this.updateShots(frame.shots, frame.localPlayerId, frame.serverNow);
     this.updateEffects(frame.serverNow);
@@ -291,6 +307,136 @@ export class GameRenderer {
       local.position.y + eye + direction.y,
       local.position.z + direction.z,
     );
+  }
+
+  private updateViewModel(local: PredictionState | null, weapon: number, scoped: boolean) {
+    const alive = Boolean(local?.alive);
+    this.viewModelRoot.visible = alive;
+    this.rifleViewModel.visible = alive && weapon === WEAPON_RIFLE && !scoped;
+    this.laserViewModel.visible = alive && weapon === WEAPON_LASER;
+  }
+
+  private createRifleViewModel(): THREE.Group {
+    const group = new THREE.Group();
+    const toy = (color: number, emissive = 0, emissiveIntensity = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.68, metalness: 0.08, emissive, emissiveIntensity });
+    const glow = (color: number, opacity = 0.92) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.12), toy(0x6f8791));
+    grip.position.set(0, -0.03, 0.08);
+    grip.rotation.x = 0.18;
+    group.add(grip);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.26), toy(0x8ea6b0));
+    body.position.set(0, 0.01, -0.02);
+    group.add(body);
+
+    const podLeft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.09), toy(TOY_ORANGE, TOY_ORANGE, 0.35));
+    podLeft.position.set(-0.08, -0.01, 0.01);
+    podLeft.rotation.z = 0.22;
+    group.add(podLeft);
+
+    const podRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.09), toy(ROBOT_ACCENT, ROBOT_ACCENT, 0.28));
+    podRight.position.set(0.08, -0.01, 0.01);
+    podRight.rotation.z = -0.22;
+    group.add(podRight);
+
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 6), toy(0x4f6670));
+    muzzle.rotation.x = Math.PI / 2;
+    muzzle.position.set(0, 0.015, -0.24);
+    group.add(muzzle);
+
+    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), glow(PULSE_CYAN, 0.95));
+    orb.position.set(0, 0.015, -0.34);
+    group.add(orb);
+
+    const orbRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.05, 0.008, 6, 10),
+      glow(PULSE_CYAN, 0.55),
+    );
+    orbRing.position.set(0, 0.015, -0.34);
+    group.add(orbRing);
+
+    const opticBase = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), toy(0x5f737c));
+    opticBase.position.set(0, 0.075, -0.08);
+    group.add(opticBase);
+
+    const opticEye = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), glow(0xffef8f, 0.88));
+    opticEye.position.set(0, 0.11, -0.08);
+    group.add(opticEye);
+
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.09, 0.14), toy(PULSE_CYAN, PULSE_CYAN, 0.45));
+    fin.position.set(0, 0.04, 0.12);
+    fin.rotation.x = -0.35;
+    group.add(fin);
+
+    group.position.set(0.22, -0.22, -0.34);
+    group.rotation.set(-0.06, 0.08, 0.02);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
+  }
+
+  private createLaserViewModel(): THREE.Group {
+    const group = new THREE.Group();
+    const toy = (color: number, emissive = 0, emissiveIntensity = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.64, metalness: 0.1, emissive, emissiveIntensity });
+    const glow = (color: number, opacity = 0.9) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.22), toy(0x5f4a78));
+    core.position.set(0, 0, -0.03);
+    group.add(core);
+
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.08), toy(0x7a6294, LASER_COLOR, 0.22));
+    spine.position.set(0, 0.04, 0.04);
+    spine.rotation.x = -0.28;
+    group.add(spine);
+
+    [-0.05, 0.05].forEach((x) => {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, 0.07), toy(TOY_ORANGE, TOY_ORANGE, 0.4));
+      fin.position.set(x, 0.06, 0.02);
+      fin.rotation.set(-0.55, x > 0 ? 0.35 : -0.35, 0);
+      group.add(fin);
+    });
+
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.05, 8), toy(0x46365d));
+    dish.rotation.x = Math.PI / 2;
+    dish.position.set(0, 0.01, -0.2);
+    group.add(dish);
+
+    const dishGlow = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.01, 6, 12), glow(LASER_COLOR, 0.7));
+    dishGlow.position.set(0, 0.01, -0.23);
+    group.add(dishGlow);
+
+    [-0.028, 0.028].forEach((x) => {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 6), glow(LASER_COLOR, 0.82));
+      tube.rotation.x = Math.PI / 2;
+      tube.position.set(x, 0.01, -0.18);
+      group.add(tube);
+    });
+
+    const emitter = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.03, 0),
+      new THREE.MeshStandardMaterial({
+        color: LASER_COLOR,
+        emissive: LASER_COLOR,
+        emissiveIntensity: 2,
+        roughness: 0.18,
+        metalness: 0.05,
+      }),
+    );
+    emitter.position.set(0, 0.01, -0.28);
+    group.add(emitter);
+
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), glow(0xf3e6ff, 0.95));
+    spark.position.set(0, 0.01, -0.31);
+    group.add(spark);
+
+    group.position.set(0.16, -0.18, -0.3);
+    group.rotation.set(-0.04, 0.04, 0);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
   }
 
   private updateScopedFog(scoped: boolean) {

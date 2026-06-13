@@ -9,13 +9,16 @@ const soundFiles: Record<SoundName, string> = {
   steps: '/sounds/steps.mp3',
 };
 
+const SFX_VOLUME_SCALE = 0.75;
+const STEPS_VOLUME = 1;
+
 const volumes: Record<SoundName, number> = {
-  shot: 0.22,
-  laser: 0.3,
-  impact: 0.28,
-  headshot: 0.55,
-  damage: 0.5,
-  steps: 0.16,
+  shot: 0.22 * SFX_VOLUME_SCALE,
+  laser: 0.6 * SFX_VOLUME_SCALE,
+  impact: 0.28 * SFX_VOLUME_SCALE,
+  headshot: 0.45 * SFX_VOLUME_SCALE,
+  damage: 0.5 * SFX_VOLUME_SCALE,
+  steps: STEPS_VOLUME,
 };
 
 export class AudioBus {
