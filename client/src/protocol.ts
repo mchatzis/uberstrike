@@ -59,7 +59,31 @@ export interface Rules {
   history_seconds: number;
   max_rewind_seconds: number;
   laser_unlock_streak: number;
+  weapons: WeaponDef[];
   available_avatars: AvatarId[];
+}
+
+export type WeaponKind = 'projectile' | 'hitscan' | 'melee' | string;
+
+export interface WeaponDef {
+  id: number;
+  name: string;
+  kind: WeaponKind;
+  unlock_streak: number;
+  cooldown: number;
+  body_damage: number;
+  head_damage: number;
+  move_speed_mul: number;
+  scoped_move_mul: number;
+  projectile_speed: number;
+  gravity_scale: number;
+  range: number;
+  max_age: number;
+  splash_radius: number;
+  splash_damage: number;
+  color: number;
+  sound: string;
+  view_model: string;
 }
 
 export interface PlayerInput {

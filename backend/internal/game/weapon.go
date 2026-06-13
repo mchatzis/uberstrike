@@ -1,10 +1,89 @@
 package game
 
-// laserUnlocked reports whether a player has earned the laser by reaching the
-// consecutive-kill streak. Dying resets the streak (see applyHit), which is what
-// revokes the weapon.
-func laserUnlocked(p *Player) bool {
-	return p.Alive && p.Streak >= LaserUnlockStreak
+// WeaponKind selects how a weapon's shot is resolved. The catalog data is shared
+// (shipped to the client in Rules); the behavior keyed off Kind lives in code on
+// each side. Adding a weapon that reuses a kind is pure data; a new kind is one
+// new resolver per side.
+type WeaponKind string
+
+const (
+	KindProjectile WeaponKind = "projectile" // travels, gravity-scaled (rifle, cannon)
+	KindHitscan    WeaponKind = "hitscan"    // instant ray (laser)
+	KindMelee      WeaponKind = "melee"      // instant short-range (club)
+)
+
+// WeaponDef is the full data description of a weapon. Movement-affecting fields
+// (MoveSpeedMul, ScopedMoveMul) are read by both the client prediction step and
+// the server authority step, which is why the catalog is shipped to the client
+// rather than kept server-only — both sides must agree exactly.
+type WeaponDef struct {
+	ID           uint8      `json:"id"`
+	Name         string     `json:"name"`
+	Kind         WeaponKind `json:"kind"`
+	UnlockStreak int        `json:"unlock_streak"` // 0 = base weapon, always available
+
+	Cooldown   float64 `json:"cooldown"` // seconds between shots
+	BodyDamage int     `json:"body_damage"`
+	HeadDamage int     `json:"head_damage"`
+
+	MoveSpeedMul  float32 `json:"move_speed_mul"`  // multiplier of base MoveSpeed
+	ScopedMoveMul float32 `json:"scoped_move_mul"` // 0 = cannot scope
+
+	ProjectileSpeed float32 `json:"projectile_speed"` // KindProjectile
+	GravityScale    float32 `json:"gravity_scale"`    // KindProjectile: 0 none, 1 full
+	Range           float32 `json:"range"`            // KindHitscan / KindMelee
+	MaxAge          float64 `json:"max_age"`          // KindProjectile
+
+	SplashRadius float32 `json:"splash_radius"` // 0 = none
+	SplashDamage int     `json:"splash_damage"`
+
+	Color     uint32 `json:"color"`
+	Sound     string `json:"sound"`
+	ViewModel string `json:"view_model"`
+}
+
+// weaponCatalog is the single source of truth for weapon data. It currently
+// reproduces the previously hardcoded rifle and laser exactly.
+var weaponCatalog = []WeaponDef{
+	{
+		ID: WeaponRifle, Name: "Rifle", Kind: KindProjectile, UnlockStreak: 0,
+		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
+		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier,
+		ProjectileSpeed: BulletSpeed, GravityScale: 1, MaxAge: ShotMaxAge,
+		Color: 0xffd36b, Sound: "shot", ViewModel: "rifle",
+	},
+	{
+		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: LaserUnlockStreak,
+		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
+		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier,
+		Range: LaserRange, GravityScale: 0,
+		Color: 0xb44cff, Sound: "laser", ViewModel: "laser",
+	},
+}
+
+func weaponDef(id uint8) WeaponDef {
+	for i := range weaponCatalog {
+		if weaponCatalog[i].ID == id {
+			return weaponCatalog[i]
+		}
+	}
+	return weaponCatalog[0]
+}
+
+func weaponExists(id uint8) bool {
+	for i := range weaponCatalog {
+		if weaponCatalog[i].ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// weaponUnlocked reports whether a player has earned the given weapon by reaching
+// its kill-streak threshold. Dying resets the streak (see applyHit), which revokes
+// every non-base weapon.
+func weaponUnlocked(p *Player, id uint8) bool {
+	return p.Alive && p.Streak >= weaponDef(id).UnlockStreak
 }
 
 // newShotTimes returns a per-weapon last-fired table with every slot set to t.
@@ -22,11 +101,11 @@ func (p *Player) reloadReadyAt(weapon uint8) float64 {
 	return p.LastShotAt[weapon] + ReloadDelay
 }
 
-// effectiveWeapon resolves the weapon the player actually fires with, clamping a
-// requested laser back to the rifle when it is not unlocked.
+// effectiveWeapon resolves the weapon the player actually fires with, falling back
+// to the base weapon when the requested one is not unlocked.
 func effectiveWeapon(p *Player) uint8 {
-	if p.Input.Weapon == WeaponLaser && laserUnlocked(p) {
-		return WeaponLaser
+	if p.Input.Weapon != WeaponRifle && weaponUnlocked(p, p.Input.Weapon) {
+		return p.Input.Weapon
 	}
 	return WeaponRifle
 }

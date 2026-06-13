@@ -217,6 +217,8 @@ type Rules struct {
 
 	LaserUnlockStreak int `json:"laser_unlock_streak"`
 
+	Weapons []WeaponDef `json:"weapons"`
+
 	AvailableAvatars []AvatarID `json:"available_avatars"`
 }
 

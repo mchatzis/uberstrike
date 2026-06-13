@@ -84,6 +84,8 @@ func CurrentRules() Rules {
 
 		LaserUnlockStreak: LaserUnlockStreak,
 
+		Weapons: append([]WeaponDef(nil), weaponCatalog...),
+
 		AvailableAvatars: append([]AvatarID(nil), AvailableAvatars...),
 	}
 }

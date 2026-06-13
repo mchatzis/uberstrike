@@ -596,7 +596,7 @@ func sanitizeInput(input PlayerInput, previous PlayerInput) PlayerInput {
 	}
 	input.Yaw = normalizeAngle(input.Yaw)
 	input.Pitch = clamp(input.Pitch, -math.Pi/2, math.Pi/2)
-	if input.Weapon > WeaponLaser {
+	if !weaponExists(input.Weapon) {
 		input.Weapon = WeaponRifle
 	}
 	return input
