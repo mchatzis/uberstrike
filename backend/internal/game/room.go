@@ -202,7 +202,11 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 	def := weaponDef(weapon)
 	origin := originPos.Add(Vec3{Y: EyeHeight})
 	direction := DirectionFromAngles(player.Input.Yaw, player.Input.Pitch)
-	velocity := direction.Mul(def.ProjectileSpeed)
+	projectileSpeed := def.ProjectileSpeed
+	if player.Input.Scoped && def.ScopedRangeMul > 1 {
+		projectileSpeed *= def.ScopedRangeMul
+	}
+	velocity := direction.Mul(projectileSpeed)
 	shotID := r.nextShot
 	r.nextShot++
 	player.LastShotAt[weapon] = r.Time
@@ -325,10 +329,10 @@ func intermissionTime(r *Room) float64 {
 
 func (r *Room) Stats() RoomStats {
 	stats := RoomStats{
-		Time:             r.Time,
-		Round:            r.Round,
-		RoundTime:        roundTime(r),
-		Players:          len(r.players),
+		Time:          r.Time,
+		Round:         r.Round,
+		RoundTime:     roundTime(r),
+		Players:       len(r.players),
 		ActiveShots:   len(r.shots),
 		PendingEvents: len(r.events),
 	}

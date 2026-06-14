@@ -43,6 +43,12 @@ type WeaponDef struct {
 
 	PenetratesWalls bool `json:"penetrates_walls"` // shot ignores obstacles (harpoon)
 
+	// ScopeMode drives the client aim-down-sights visual: "sniper" = zoom + sniper
+	// overlay, "zoom" = camera zoom only (no overlay), "none"/"" = no scoping at all.
+	ScopeMode string `json:"scope_mode"`
+	// ScopedRangeMul scales projectile speed (hence reach) while scoped; <=1 = unchanged.
+	ScopedRangeMul float32 `json:"scoped_range_mul"`
+
 	// Self-launch (rocket-jump): on fire, if grounded AND aim is within LaunchConeDeg
 	// of straight-down, add a velocity impulse opposite the aim direction.
 	LaunchImpulse float32 `json:"launch_impulse"` // 0 = no self-launch
@@ -61,22 +67,25 @@ var weaponCatalog = []WeaponDef{
 		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
 		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: BulletSpeed, GravityScale: 1, MaxAge: ShotMaxAge,
-		Color: 0xffd36b, Sound: "shot", ViewModel: "rifle",
+		ScopeMode: "sniper",
+		Color:     0xffd36b, Sound: "shot", ViewModel: "rifle",
 	},
 	{
 		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: 6,
 		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
 		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: LaserRange, GravityScale: 0,
-		Color: 0xb44cff, Sound: "laser", ViewModel: "laser",
+		ScopeMode: "sniper",
+		Color:     0xb44cff, Sound: "laser", ViewModel: "laser",
 	},
 	{
 		ID: WeaponClub, Name: "Club", Kind: KindMelee, UnlockStreak: 2,
 		Cooldown: 1.5, BodyDamage: MaxHealth, HeadDamage: MaxHealth,
 		MoveSpeedMul: 2.5, ScopedMoveMul: 0,
 		GravityMul: 2.4, JumpMul: 1.3,
-		Range: 9,
-		Color: 0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
+		Range:     9,
+		ScopeMode: "none",
+		Color:     0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
 	},
 	{
 		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 4,
@@ -84,13 +93,15 @@ var weaponCatalog = []WeaponDef{
 		ProjectileSpeed: 90, GravityScale: 0, MaxAge: 4,
 		SplashRadius: 10, SplashDamage: 150,
 		LaunchImpulse: 75, LaunchConeDeg: 60,
-		Color: 0xff7a2f, Sound: "explosion", ViewModel: "cannon",
+		ScopeMode: "zoom",
+		Color:     0xff7a2f, Sound: "explosion", ViewModel: "cannon",
 	},
 	{
 		ID: WeaponGrenade, Name: "Grenade Launcher", Kind: KindProjectile, UnlockStreak: 3,
 		Cooldown: 1.8, MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: GrenadeProjectileSpeed, GravityScale: 1, MaxAge: GrenadeFuse,
 		SplashRadius: GrenadeSplashRadius, SplashDamage: GrenadeSplashDamage,
+		ScopeMode: "zoom", ScopedRangeMul: 2,
 		Color: 0xde3163, Sound: "explosion", ViewModel: "grenade",
 	},
 	{
@@ -98,7 +109,8 @@ var weaponCatalog = []WeaponDef{
 		Cooldown: 2.8, BodyDamage: HarpoonBodyDamage, HeadDamage: HarpoonHeadDamage,
 		MoveSpeedMul: 0.9, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: HarpoonRange, GravityScale: 0, PenetratesWalls: true,
-		Color: 0x29d4c4, Sound: "shot", ViewModel: "harpoon",
+		ScopeMode: "sniper",
+		Color:     0x29d4c4, Sound: "harpoon", ViewModel: "harpoon",
 	},
 }
 

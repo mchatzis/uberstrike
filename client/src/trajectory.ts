@@ -21,12 +21,15 @@ export function computeTrajectory(
   weapon: WeaponDef,
   arena: Arena,
   rules: Rules,
+  scoped: boolean,
 ): Trajectory | null {
   if (weapon.kind !== 'projectile' || weapon.projectile_speed <= 0) {
     return null;
   }
   const origin: Vec3 = { x: feet.x, y: feet.y + rules.eye_height, z: feet.z };
-  const velocity = mulVec3(directionFromAngles(yaw, pitch), weapon.projectile_speed);
+  const speed =
+    scoped && weapon.scoped_range_mul > 1 ? weapon.projectile_speed * weapon.scoped_range_mul : weapon.projectile_speed;
+  const velocity = mulVec3(directionFromAngles(yaw, pitch), speed);
   const g = rules.gravity * weapon.gravity_scale;
   const maxT = weapon.max_age > 0 ? weapon.max_age : 3;
 

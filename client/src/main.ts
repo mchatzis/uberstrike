@@ -186,7 +186,7 @@ document.addEventListener('mousemove', (event) => {
   if (!inputFocused()) {
     return;
   }
-  const sensitivity = aim.scoped ? 0.00075 : 0.00165;
+  const sensitivity = isScoped() ? 0.00075 : 0.00165;
   aim.yaw -= event.movementX * sensitivity;
   aim.pitch -= event.movementY * sensitivity;
   aim.pitch = Math.max(-Math.PI * 0.49, Math.min(Math.PI * 0.49, aim.pitch));
@@ -208,6 +208,12 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyQ' || event.code === 'KeyE') {
     cycleWeapon(event.code === 'KeyE' ? 1 : -1);
+    event.preventDefault();
+    return;
+  }
+  const slotMatch = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
+  if (slotMatch) {
+    selectWeaponSlot(Number(slotMatch[1]) - 1);
     event.preventDefault();
     return;
   }
@@ -491,8 +497,8 @@ function frame() {
   const renderTime = snapshot ? (serverNow ?? snapshot.time) - updateInterpolationDelay(dt, serverNow, snapshot.time) : 0;
   sampleSnapshotMetrics(now);
   const players = snapshot && !intermission ? snapshots.interpolatedPlayers(renderTime) : [];
-  const scoped = joined && !intermission && inputFocused() && aim.scoped;
-  hud.setScoped(scoped);
+  const scoped = !intermission && isScoped();
+  hud.setScoped(scoped && scopeModeFor(selectedWeapon) === 'sniper');
   renderer.update({
     local: intermission ? null : renderPrediction(),
     players,
@@ -563,7 +569,7 @@ function currentTrajectory() {
   if (!local || !local.alive) {
     return null;
   }
-  return computeTrajectory(local.position, local.yaw, local.pitch, def, arena, rules);
+  return computeTrajectory(local.position, local.yaw, local.pitch, def, arena, rules, isScoped());
 }
 
 function weaponCatalog(): WeaponDef[] {
@@ -591,6 +597,23 @@ function availableWeapons(): WeaponDef[] {
     .sort((a, b) => a.unlock_streak - b.unlock_streak || a.id - b.id);
 }
 
+// Fixed weapon slots in the same order the HUD lists them (by unlock streak, then id):
+// slot 1 Rifle, 2 Club, 3 Grenade, 4 Cannon, 5 Laser, 6 Harpoon. A slot maps to the same
+// weapon whether or not it is unlocked; selecting a locked slot is a no-op.
+function weaponSlots(): WeaponDef[] {
+  return weaponCatalog()
+    .slice()
+    .sort((a, b) => a.unlock_streak - b.unlock_streak || a.id - b.id);
+}
+
+function selectWeaponSlot(index: number) {
+  const slot = weaponSlots()[index];
+  if (!slot || !availableWeapons().some((weapon) => weapon.id === slot.id)) {
+    return;
+  }
+  selectedWeapon = slot.id;
+}
+
 function cycleWeapon(direction: number) {
   const ids = availableWeapons().map((weapon) => weapon.id);
   if (ids.length === 0) {
@@ -615,7 +638,7 @@ function currentInput(inputSequence: number): PlayerInput {
     left: keys.left,
     right: keys.right,
     jump: keys.jump || nowSeconds() < jumpBufferedUntil,
-    scoped: joined && inputFocused() && aim.scoped,
+    scoped: isScoped(),
     yaw: aim.yaw,
     pitch: aim.pitch,
     weapon: selectedWeapon,
@@ -895,6 +918,16 @@ function enableSoftFocus() {
 
 function updateScopedAim() {
   aim.scoped = aim.scopeMouse || aim.scopeKey || aim.scopeTouch;
+}
+
+function scopeModeFor(weapon: number): string {
+  return weaponById(weapon)?.scope_mode || 'sniper';
+}
+
+// Whether the player is effectively scoped right now. Weapons with scope_mode "none"
+// (the club) never scope, regardless of the held aim key.
+function isScoped(): boolean {
+  return joined && inputFocused() && aim.scoped && scopeModeFor(selectedWeapon) !== 'none';
 }
 
 function clearScopedAim() {
