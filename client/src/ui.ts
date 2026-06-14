@@ -73,10 +73,12 @@ export class Hud {
   private readonly toggleDebugButton: HTMLButtonElement;
   private readonly helpOverlay: HTMLElement;
   private readonly helpHint: HTMLElement;
+  private readonly debugHint: HTMLElement;
   private readonly chatLog: HTMLElement;
   private readonly chatBar: HTMLElement;
   private readonly chatInput: HTMLInputElement;
   private chatOpen = false;
+  private debugOpen = false;
   private readonly mobileHud: boolean;
   private scorePanelVisible = false;
   private debugPanelVisible = false;
@@ -104,6 +106,7 @@ export class Hud {
         </section>
         <div id="pointer-hint">Click arena to focus</div>
         <div id="help-hint">Press &apos;H&apos; for help</div>
+        <div id="debug-hint">Press &apos;I&apos; for debug info</div>
 
         <section id="help-overlay" aria-label="Controls help">
           <div class="help-card">
@@ -121,6 +124,7 @@ export class Hud {
               <div><dt>Focus arena</dt><dd>Click game view</dd></div>
               <div><dt>Release focus</dt><dd>Esc</dd></div>
               <div><dt>Help</dt><dd>H</dd></div>
+              <div><dt>Debug stats</dt><dd>I</dd></div>
             </dl>
             <p class="help-footer">Press H to close</p>
           </div>
@@ -227,6 +231,7 @@ export class Hud {
     this.toggleDebugButton = this.required('toggle-debug-button') as HTMLButtonElement;
     this.helpOverlay = this.required('help-overlay');
     this.helpHint = this.required('help-hint');
+    this.debugHint = this.required('debug-hint');
     this.chatLog = this.required('chat-log');
     this.chatBar = this.required('chat-bar');
     this.chatInput = this.required('chat-input') as HTMLInputElement;
@@ -273,8 +278,9 @@ export class Hud {
       this.closeChat();
       this.setMobilePanelVisibility(false, false);
       this.setHelpOpen(false);
+      this.setDebugOpen(false);
     }
-    this.updateHelpHint();
+    this.updateCornerHints();
   }
 
   toggleHelp(): boolean {
@@ -282,15 +288,27 @@ export class Hud {
     return this.helpOpen;
   }
 
+  toggleDebug(): boolean {
+    this.setDebugOpen(!this.debugOpen);
+    return this.debugOpen;
+  }
+
+  setDebugOpen(open: boolean) {
+    this.debugOpen = open;
+    this.debugOverlay.classList.toggle('visible', open);
+    this.updateCornerHints();
+  }
+
   setHelpOpen(open: boolean) {
     this.helpOpen = open;
     this.helpOverlay.classList.toggle('visible', open);
-    this.updateHelpHint();
+    this.updateCornerHints();
   }
 
-  private updateHelpHint() {
-    const show = !this.mobileHud && this.joined && !this.helpOpen;
-    this.helpHint.classList.toggle('visible', show);
+  private updateCornerHints() {
+    const showHints = !this.mobileHud && this.joined && !this.helpOpen;
+    this.helpHint.classList.toggle('visible', showHints);
+    this.debugHint.classList.toggle('visible', showHints && !this.debugOpen);
   }
 
   setJoinStatus(message: string) {

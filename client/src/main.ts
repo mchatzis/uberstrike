@@ -241,6 +241,11 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     return;
   }
+  if (event.code === 'KeyI' && joined) {
+    hud.toggleDebug();
+    event.preventDefault();
+    return;
+  }
   const slotMatch = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
   if (slotMatch) {
     selectWeaponSlot(Number(slotMatch[1]) - 1);

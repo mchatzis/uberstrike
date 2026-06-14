@@ -57,6 +57,7 @@ select {
 #hud,
 #pointer-hint,
 #help-hint,
+#debug-hint,
 #help-overlay,
 #join-overlay {
   position: fixed;
@@ -125,6 +126,7 @@ select {
 .intermission-active #scope-overlay,
 .intermission-active #pointer-hint,
 .intermission-active #help-hint,
+.intermission-active #debug-hint,
 .intermission-active #help-overlay,
 .intermission-active #left-joystick-zone,
 .intermission-active #right-joystick-zone,
@@ -501,6 +503,7 @@ select {
 }
 
 #debug-overlay {
+  display: none;
   right: 12px;
   left: auto;
   bottom: 50px;
@@ -512,6 +515,10 @@ select {
   font-size: 11px;
   line-height: 1.38;
   white-space: pre-wrap;
+}
+
+#debug-overlay.visible {
+  display: block;
 }
 
 #messages {
@@ -644,7 +651,8 @@ select {
   display: grid;
 }
 
-#help-hint {
+#help-hint,
+#debug-hint {
   display: none;
   left: auto;
   right: 12px;
@@ -661,7 +669,12 @@ select {
   z-index: 11;
 }
 
-#help-hint.visible {
+#debug-hint {
+  bottom: 44px;
+}
+
+#help-hint.visible,
+#debug-hint.visible {
   display: block;
 }
 
@@ -921,6 +934,7 @@ select {
 body.mobile-device #crosshair,
 body.mobile-device #pointer-hint,
 body.mobile-device #help-hint,
+body.mobile-device #debug-hint,
 body.mobile-device #help-overlay {
   display: none !important;
 }
