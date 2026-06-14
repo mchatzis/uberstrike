@@ -160,11 +160,131 @@ select {
   backdrop-filter: blur(8px);
 }
 
-#vitals {
+#left-hud {
+  position: fixed;
   top: 12px;
   left: 12px;
+  z-index: 10;
+  display: grid;
+  gap: 8px;
+  width: 320px;
+}
+
+#left-hud .hud-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  bottom: auto;
+}
+
+#vitals {
+  top: 12px;
+  right: 12px;
+  left: auto;
   width: 218px;
   padding: 10px;
+}
+
+#kill-feed {
+  width: 100%;
+  padding: 6px;
+  display: grid;
+  gap: 3px;
+}
+
+.kill-feed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #c8d5d8;
+  font-size: 11px;
+  line-height: 1.2;
+  animation: kill-feed-enter 180ms ease-out;
+}
+
+@keyframes kill-feed-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kill-feed-row.killer {
+  background: rgb(119 226 167 / 12%);
+  color: #d9ffe8;
+}
+
+.kill-feed-row.victim {
+  background: rgb(255 116 104 / 14%);
+  color: #ffe1dc;
+}
+
+.kill-feed-names {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kill-feed-killer,
+.kill-feed-victim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kill-feed-killer {
+  max-width: 120px;
+  font-weight: 700;
+}
+
+.kill-feed-victim {
+  max-width: 120px;
+}
+
+.kill-feed-arrow {
+  flex: 0 0 auto;
+  color: #8fa0a4;
+  font-size: 10px;
+}
+
+.kill-feed-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.kill-feed-hs {
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #ffd36b;
+  background: rgb(255 211 107 / 16%);
+  letter-spacing: 0.04em;
+}
+
+.kill-feed-score {
+  color: #a9b7bb;
+}
+
+.kill-feed-row.killer .kill-feed-score {
+  color: #9defc4;
+}
+
+.kill-feed-row.victim .kill-feed-score {
+  color: #ffb5aa;
 }
 
 .health-row,
@@ -230,10 +350,8 @@ select {
 }
 
 #scoreboard {
-  top: 12px;
-  right: 12px;
-  width: 320px;
-  max-height: calc(100vh - 24px);
+  width: 100%;
+  max-height: min(42vh, 360px);
   overflow: hidden;
   padding: 9px;
 }
@@ -583,10 +701,7 @@ body.mobile-device #debug-overlay {
 body.mobile-device #scoreboard.mobile-panel-visible {
   display: block;
   pointer-events: auto;
-  top: 92px;
-  right: 10px;
-  left: auto;
-  width: min(286px, calc(100vw - 20px));
+  width: 100%;
   max-height: min(42vh, 320px);
   overflow: auto;
 }
@@ -603,6 +718,10 @@ body.mobile-device #debug-overlay.mobile-panel-visible {
   max-width: none;
   max-height: min(34vh, 260px);
   overflow: auto;
+}
+
+body.mobile-device #left-hud {
+  width: min(320px, calc(100vw - 120px));
 }
 
 body.mobile-device #vitals {

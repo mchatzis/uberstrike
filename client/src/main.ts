@@ -5,7 +5,7 @@ import { blendPredictionCorrection, predictionFromSnapshot, stepPrediction, type
 import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnapshot, Rules, Snapshot, Vec3, WeaponDef } from './protocol';
 import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
-import { Hud } from './ui';
+import { Hud, MAX_PLAYER_NAME_LENGTH } from './ui';
 import { clamp, directionFromAngles, lerpVec3 } from './vector';
 import { MobileControls } from './mobile-controls';
 
@@ -99,7 +99,7 @@ const connection = new GameConnection({
 
 ui.joinForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const playerName = ui.nameInput.value.trim().slice(0, 18) || 'Sniper';
+  const playerName = ui.nameInput.value.trim().slice(0, MAX_PLAYER_NAME_LENGTH) || 'Sniper';
   const socketUrl = normalizeSocketUrl(ui.serverInput.value);
   const avatarId = ui.avatarSelect.value;
 
@@ -326,6 +326,7 @@ function handleEvents(events: GameEvent[]) {
         }
         break;
       case 'match_started':
+        hud.clearKillFeed();
         hud.message(`Round ${event.match_started?.round ?? ''} started`, 'good');
         break;
       case 'match_ended':
@@ -390,13 +391,23 @@ function handlePlayerDied(event: GameEvent) {
     return;
   }
   renderer.addImpact(died.position, 'death');
+
+  const localInvolvement =
+    died.killer === localPlayerId ? 'killer' : died.player === localPlayerId ? 'victim' : 'none';
+
   if (died.player === localPlayerId) {
     hud.flashDamage();
-    hud.message(`Eliminated by ${nameFor(died.killer)}`, 'bad');
-    return;
   }
+
+  hud.addKillFeedEntry({
+    killerName: playerLabel(died.killer),
+    victimName: playerLabel(died.player),
+    headshot: died.result === 'hit_head',
+    scoreAwarded: died.score_awarded,
+    localInvolvement,
+  });
+
   if (died.killer === localPlayerId) {
-    hud.message(`Eliminated ${nameFor(died.player)} +${died.score_awarded}`, 'good');
     const unlocked = weaponCatalog().find((weapon) => weapon.unlock_streak > 0 && weapon.unlock_streak === died.killer_streak);
     if (unlocked) {
       hud.message(`${unlocked.name} unlocked! Press Q / E to switch`, 'good');
@@ -746,11 +757,22 @@ function nameFor(playerId: PlayerId | undefined): string {
   if (!playerId) {
     return 'Player';
   }
-  const snapshot = snapshots.latest();
-  const player =
-    snapshot?.players.find((candidate) => candidate.id === playerId) ??
-    snapshot?.standings.find((candidate) => candidate.id === playerId);
+  const player = playerSnapshot(playerId);
   return player?.name ?? `Player ${playerId}`;
+}
+
+function playerLabel(playerId: PlayerId): string {
+  const player = playerSnapshot(playerId);
+  const name = player?.name ?? `Player ${playerId}`;
+  return player?.is_bot ? `${name} [bot]` : name;
+}
+
+function playerSnapshot(playerId: PlayerId) {
+  const snapshot = snapshots.latest();
+  return (
+    snapshot?.players.find((candidate) => candidate.id === playerId) ??
+    snapshot?.standings.find((candidate) => candidate.id === playerId)
+  );
 }
 
 function setKey(code: string, pressed: boolean) {

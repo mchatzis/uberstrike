@@ -2,6 +2,8 @@ import type { ConnectionDebug } from './network';
 import type { PlayerId, PlayerSnapshot, Snapshot } from './protocol';
 import { isMobileDevice } from './mobile-controls';
 
+export const MAX_PLAYER_NAME_LENGTH = 20;
+
 interface HudData {
   connection: ConnectionDebug;
   localPlayerId: PlayerId | undefined;
@@ -35,6 +37,14 @@ export interface UiElements {
   fullscreenButton: HTMLButtonElement;
 }
 
+export interface KillFeedEntry {
+  killerName: string;
+  victimName: string;
+  headshot: boolean;
+  scoreAwarded: number;
+  localInvolvement: 'killer' | 'victim' | 'none';
+}
+
 export class Hud {
   private readonly root: HTMLElement;
   private readonly healthValue: HTMLElement;
@@ -49,6 +59,7 @@ export class Hud {
   private readonly damageFlash: HTMLElement;
   private readonly deathOverlay: HTMLElement;
   private readonly scoreboard: HTMLElement;
+  private readonly killFeed: HTMLElement;
   private readonly toggleScoreButton: HTMLButtonElement;
   private readonly toggleDebugButton: HTMLButtonElement;
   private readonly mobileHud: boolean;
@@ -88,7 +99,7 @@ export class Hud {
             <div class="join-title">Robot Sniper</div>
             <label>
               <span>Name</span>
-              <input id="player-name" name="playerName" maxlength="18" required />
+              <input id="player-name" name="playerName" maxlength="${MAX_PLAYER_NAME_LENGTH}" required />
             </label>
             <label>
               <span>Server</span>
@@ -107,6 +118,15 @@ export class Hud {
         </section>
 
         <main id="hud" aria-live="polite">
+          <div id="left-hud">
+            <section id="scoreboard" class="hud-panel">
+              <header><span>Name</span><span>Score</span><span>K</span><span>D</span><span>S</span></header>
+              <div id="scoreboard-body"></div>
+            </section>
+
+            <section id="kill-feed" class="hud-panel" aria-label="Kill feed"></section>
+          </div>
+
           <section id="vitals" class="hud-panel">
             <div class="health-row">
               <span>Health</span>
@@ -121,11 +141,6 @@ export class Hud {
           <section id="round-panel" class="hud-panel">
             <span>Round</span>
             <strong id="round-time">--:--</strong>
-          </section>
-
-          <section id="scoreboard" class="hud-panel">
-            <header><span>Name</span><span>Score</span><span>K</span><span>D</span><span>S</span></header>
-            <div id="scoreboard-body"></div>
           </section>
 
           <section id="debug-overlay" class="hud-panel"></section>
@@ -146,11 +161,12 @@ export class Hud {
     this.damageFlash = this.required('damage-flash');
     this.deathOverlay = this.required('death-overlay');
     this.scoreboard = this.required('scoreboard');
+    this.killFeed = this.required('kill-feed');
     this.toggleScoreButton = this.required('toggle-score-button') as HTMLButtonElement;
     this.toggleDebugButton = this.required('toggle-debug-button') as HTMLButtonElement;
 
     const elements = this.elements();
-    elements.nameInput.value = window.localStorage.getItem('robot-sniper.name') || randomName();
+    elements.nameInput.value = (window.localStorage.getItem('robot-sniper.name') || randomName()).slice(0, MAX_PLAYER_NAME_LENGTH);
     elements.serverInput.value = defaultSocketUrl;
 
     if (this.mobileHud) {
@@ -184,6 +200,7 @@ export class Hud {
   setJoined(joined: boolean) {
     this.elements().joinOverlay.classList.toggle('hidden', joined);
     if (!joined) {
+      this.clearKillFeed();
       this.setMobilePanelVisibility(false, false);
     }
   }
@@ -226,6 +243,54 @@ export class Hud {
     item.textContent = text;
     this.messages.prepend(item);
     window.setTimeout(() => item.remove(), 3200);
+  }
+
+  addKillFeedEntry(entry: KillFeedEntry) {
+    const row = document.createElement('div');
+    row.className = `kill-feed-row ${entry.localInvolvement}`;
+
+    const names = document.createElement('span');
+    names.className = 'kill-feed-names';
+
+    const killer = document.createElement('span');
+    killer.className = 'kill-feed-killer';
+    killer.textContent = entry.killerName;
+
+    const arrow = document.createElement('span');
+    arrow.className = 'kill-feed-arrow';
+    arrow.textContent = '→';
+
+    const victim = document.createElement('span');
+    victim.className = 'kill-feed-victim';
+    victim.textContent = entry.victimName;
+
+    names.append(killer, arrow, victim);
+
+    const meta = document.createElement('span');
+    meta.className = 'kill-feed-meta';
+
+    if (entry.headshot) {
+      const headshot = document.createElement('span');
+      headshot.className = 'kill-feed-hs';
+      headshot.textContent = 'HS';
+      meta.append(headshot);
+    }
+
+    const score = document.createElement('span');
+    score.className = 'kill-feed-score';
+    score.textContent = `+${entry.scoreAwarded}`;
+    meta.append(score);
+
+    row.append(names, meta);
+    this.killFeed.prepend(row);
+
+    while (this.killFeed.children.length > 6) {
+      this.killFeed.lastElementChild?.remove();
+    }
+  }
+
+  clearKillFeed() {
+    this.killFeed.replaceChildren();
   }
 
   update(data: HudData) {
