@@ -99,7 +99,7 @@ var weaponCatalog = []WeaponDef{
 	},
 	{
 		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 2,
-		Cooldown: 2.5, MoveSpeedMul: 0.85, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
+		Cooldown: 2.5, MoveSpeedMul: 0.7, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: 100, GravityScale: 0, MaxAge: 4,
 		SplashRadius: 10, SplashDamage: 150,
 		LaunchImpulse: 75, LaunchConeDeg: 60,
