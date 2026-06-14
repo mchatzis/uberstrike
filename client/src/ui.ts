@@ -124,7 +124,7 @@ export class Hud {
           </section>
 
           <section id="scoreboard" class="hud-panel">
-            <header><span>Score</span><span>K</span><span>D</span></header>
+            <header><span>Name</span><span>Score</span><span>K</span><span>D</span><span>S</span></header>
             <div id="scoreboard-body"></div>
           </section>
 
@@ -264,7 +264,10 @@ export class Hud {
       const deaths = document.createElement('span');
       deaths.textContent = String(player.deaths);
 
-      row.append(name, score, kills, deaths);
+      const streak = document.createElement('span');
+      streak.textContent = String(player.streak);
+
+      row.append(name, score, kills, deaths, streak);
       this.scoreboardBody.append(row);
     });
   }

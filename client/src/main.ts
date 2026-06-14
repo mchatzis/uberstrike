@@ -535,7 +535,6 @@ function cycleWeapon(direction: number) {
     return;
   }
   selectedWeapon = next;
-  hud.message(`${weaponById(next)?.name ?? 'Weapon'} equipped`, 'good');
 }
 
 function weaponLabel(weapon: number): string {

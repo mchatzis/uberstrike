@@ -80,7 +80,7 @@ var weaponCatalog = []WeaponDef{
 		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 4,
 		Cooldown: 3.0, MoveSpeedMul: 0.85, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: 90, GravityScale: 0, MaxAge: 4,
-		SplashRadius: 10, SplashDamage: 100,
+		SplashRadius: 10, SplashDamage: 150,
 		LaunchImpulse: 75, LaunchConeDeg: 60,
 		Color: 0xff7a2f, Sound: "explosion", ViewModel: "cannon",
 	},
