@@ -100,6 +100,33 @@ const XRAY_HEAD_HALF = 1.0;
 const XRAY_BODY_COLOR = 0x29d4c4;
 const XRAY_HEAD_COLOR = 0xffd36b;
 
+interface PodiumSpot {
+  rank: number;
+  x: number;
+  height: number;
+  color: number;
+}
+
+const PODIUM_SPOTS: PodiumSpot[] = [
+  { rank: 2, x: -5.5, height: 2.4, color: 0xc8d0d8 },
+  { rank: 1, x: 0, height: 3.6, color: 0xffd36b },
+  { rank: 3, x: 5.5, height: 1.8, color: 0xc87840 },
+];
+
+const PODIUM_PLATFORM_WIDTH = 4.2;
+const PODIUM_PLATFORM_DEPTH = 3.2;
+const PODIUM_CAMERA = {
+  position: new THREE.Vector3(0, 12, -24),
+  lookAt: new THREE.Vector3(0, 3.8, 0),
+};
+
+export interface IntermissionFrame {
+  active: boolean;
+  standings: PlayerSnapshot[];
+  timeRemaining: number;
+  round: number;
+}
+
 export interface RenderFrame {
   local: PredictionState | null;
   players: PlayerSnapshot[];
@@ -109,6 +136,7 @@ export interface RenderFrame {
   scoped: boolean;
   weapon: number;
   trajectory: Trajectory | null;
+  intermission: IntermissionFrame | null;
 }
 
 export class GameRenderer {
@@ -121,6 +149,8 @@ export class GameRenderer {
   private readonly playersGroup = new THREE.Group();
   private readonly shotsGroup = new THREE.Group();
   private readonly effectsGroup = new THREE.Group();
+  private readonly podiumGroup = new THREE.Group();
+  private readonly podiumPlayerVisuals = new Map<PlayerId, PlayerVisual>();
   private readonly playerVisuals = new Map<PlayerId, PlayerVisual>();
   private readonly shotVisuals = new Map<number, ShotVisual>();
   private readonly impacts: ImpactVisual[] = [];
@@ -146,6 +176,7 @@ export class GameRenderer {
   private scoped = false;
   private localWeapon = 0;
   private occluders: THREE.Object3D[] = [];
+  private intermissionActive = false;
   private readonly raycaster = new THREE.Raycaster();
 
   constructor(container: HTMLElement, labelLayer: HTMLElement) {
@@ -159,7 +190,9 @@ export class GameRenderer {
 
     this.scene.background = new THREE.Color(0xb8bec2);
     this.scene.fog = new THREE.Fog(0xb8bec2, 35, 150);
-    this.scene.add(this.arenaGroup, this.playersGroup, this.shotsGroup, this.effectsGroup);
+    this.scene.add(this.arenaGroup, this.playersGroup, this.shotsGroup, this.effectsGroup, this.podiumGroup);
+    this.buildPodiumStands();
+    this.podiumGroup.visible = false;
 
     const hemi = new THREE.HemisphereLight(0xe8f0ff, 0x34383b, 2.4);
     this.scene.add(hemi);
@@ -306,6 +339,32 @@ export class GameRenderer {
   update(frame: RenderFrame) {
     this.scoped = frame.scoped;
     this.localWeapon = frame.weapon;
+    this.intermissionActive = Boolean(frame.intermission?.active);
+
+    if (this.intermissionActive && frame.intermission) {
+      this.updatePodium(frame.intermission);
+      this.updatePodiumCamera();
+      this.playersGroup.visible = false;
+      this.shotsGroup.visible = false;
+      this.effectsGroup.visible = false;
+      this.trajectoryGroup.visible = false;
+      this.arenaGroup.visible = false;
+      this.podiumGroup.visible = true;
+      this.viewModelRoot.visible = false;
+      this.playerVisuals.forEach((visual) => this.hideLabel(visual.label));
+      this.updateEffects(frame.serverNow);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    this.clearPodiumPlayers();
+    this.podiumGroup.visible = false;
+    this.playersGroup.visible = true;
+    this.shotsGroup.visible = true;
+    this.effectsGroup.visible = true;
+    this.arenaGroup.visible = true;
+    this.viewModelRoot.visible = true;
+
     this.updateCamera(frame.local, frame.scoped);
     this.updateViewModel(frame.local, frame.weapon);
     this.updatePlayers(frame.players, frame.localPlayerId);
@@ -313,6 +372,158 @@ export class GameRenderer {
     this.updateTrajectory(frame.trajectory, frame.weapon);
     this.updateEffects(frame.serverNow);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  private buildPodiumStands() {
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 0.35, 10),
+      new THREE.MeshStandardMaterial({ color: 0x4a5258, roughness: 0.85, metalness: 0.05 }),
+    );
+    floor.position.set(0, -0.18, 0);
+    floor.receiveShadow = true;
+    this.podiumGroup.add(floor);
+
+    PODIUM_SPOTS.forEach((spot) => {
+      const stand = new THREE.Mesh(
+        new THREE.BoxGeometry(PODIUM_PLATFORM_WIDTH, spot.height, PODIUM_PLATFORM_DEPTH),
+        new THREE.MeshStandardMaterial({ color: spot.color, roughness: 0.55, metalness: 0.18 }),
+      );
+      stand.position.set(spot.x, spot.height / 2, 0);
+      stand.castShadow = true;
+      stand.receiveShadow = true;
+      this.podiumGroup.add(stand);
+
+      const rankBadge = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24),
+        new THREE.MeshStandardMaterial({
+          color: spot.rank === 1 ? 0xffe08a : spot.rank === 2 ? 0xdce4ec : 0xd4925a,
+          roughness: 0.35,
+          metalness: 0.45,
+        }),
+      );
+      rankBadge.position.set(spot.x, spot.height + 0.06, PODIUM_PLATFORM_DEPTH * 0.28);
+      this.podiumGroup.add(rankBadge);
+    });
+  }
+
+  private updatePodiumCamera() {
+    this.camera.fov += (52 - this.camera.fov) * 0.12;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.lerp(PODIUM_CAMERA.position, 0.12);
+    this.camera.lookAt(PODIUM_CAMERA.lookAt);
+  }
+
+  private updatePodium(intermission: IntermissionFrame) {
+    const topThree = intermission.standings.slice(0, 3);
+    const seen = new Set<PlayerId>();
+
+    topThree.forEach((player, index) => {
+      const rank = index + 1;
+      const spot = PODIUM_SPOTS.find((candidate) => candidate.rank === rank);
+      if (!spot) {
+        return;
+      }
+      seen.add(player.id);
+      const visual = this.ensurePodiumPlayer(player);
+      if (this.robotTemplate && visual.modelKind !== 'robot') {
+        this.replacePlayerModel(visual, player);
+      }
+      this.updatePlayerAnimation(visual, player);
+      visual.weaponRoot.visible = false;
+      visual.xraySilhouette.visible = false;
+      visual.group.rotation.y = rank === 1 ? 0 : rank === 2 ? 0.35 : -0.35;
+      visual.group.position.set(spot.x, spot.height, 0);
+      this.tintPlayer(visual, this.playerColor(player), 1);
+      this.updatePodiumLabel(visual.label, player, rank);
+    });
+
+    [...this.podiumPlayerVisuals.keys()].forEach((id) => {
+      if (!seen.has(id)) {
+        this.removePodiumPlayer(id);
+      }
+    });
+  }
+
+  private ensurePodiumPlayer(player: PlayerSnapshot): PlayerVisual {
+    const existing = this.podiumPlayerVisuals.get(player.id);
+    if (existing) {
+      return existing;
+    }
+
+    const group = new THREE.Group();
+    const model = this.createPlayerModel(player);
+    group.add(model.root);
+    const weapons = this.createWorldWeaponRoot(group, model.kind);
+    const xraySilhouette = this.buildXraySilhouette();
+    group.add(xraySilhouette);
+    this.podiumGroup.add(group);
+
+    const label = document.createElement('div');
+    label.className = 'name-label podium-label';
+    this.labelLayer.appendChild(label);
+
+    const visual: PlayerVisual = {
+      group,
+      modelRoot: model.root,
+      modelKind: model.kind,
+      weaponRoot: weapons.weaponRoot,
+      rifleWeapon: weapons.rifleWeapon,
+      laserWeapon: weapons.laserWeapon,
+      clubWeapon: weapons.clubWeapon,
+      cannonWeapon: weapons.cannonWeapon,
+      grenadeWeapon: weapons.grenadeWeapon,
+      harpoonWeapon: weapons.harpoonWeapon,
+      xraySilhouette,
+      materials: this.collectMaterials(model.root),
+      mixer: null,
+      idleAction: null,
+      walkingAction: null,
+      activeAction: null,
+      lastPosition: null,
+      label,
+    };
+    this.configurePlayerAnimation(visual);
+    this.tintPlayer(visual, this.playerColor(player), 1);
+    this.podiumPlayerVisuals.set(player.id, visual);
+    return visual;
+  }
+
+  private updatePodiumLabel(label: HTMLDivElement, player: PlayerSnapshot, rank: number) {
+    if (!this.rules) {
+      return;
+    }
+    const head = new THREE.Vector3(player.position.x, player.position.y + this.rules.player_height + 1.1, player.position.z);
+    const podiumSpot = PODIUM_SPOTS.find((spot) => spot.rank === rank);
+    if (podiumSpot) {
+      head.set(podiumSpot.x, podiumSpot.height + this.rules.player_height + 1.1, 0);
+    }
+    const projected = head.clone().project(this.camera);
+    if (projected.z < -1 || projected.z > 1) {
+      this.hideLabel(label);
+      return;
+    }
+    const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+    label.style.display = 'block';
+    label.style.opacity = '1';
+    label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    label.innerHTML = `<strong>#${rank} ${player.name}${player.is_bot ? ' [bot]' : ''}</strong><span>${player.score} pts</span>`;
+  }
+
+  private removePodiumPlayer(id: PlayerId) {
+    const visual = this.podiumPlayerVisuals.get(id);
+    if (!visual) {
+      return;
+    }
+    this.podiumGroup.remove(visual.group);
+    this.disposeObject(visual.group);
+    visual.materials.forEach((material) => material.dispose());
+    visual.label.remove();
+    this.podiumPlayerVisuals.delete(id);
+  }
+
+  private clearPodiumPlayers() {
+    [...this.podiumPlayerVisuals.keys()].forEach((id) => this.removePodiumPlayer(id));
   }
 
   private updateTrajectory(trajectory: Trajectory | null, weapon: number) {

@@ -41,6 +41,7 @@ const (
 	InputRejectInvalidPlayer InputRejectReason = "invalid_player"
 	InputRejectBot           InputRejectReason = "bot"
 	InputRejectStale         InputRejectReason = "stale"
+	InputRejectIntermission  InputRejectReason = "intermission"
 )
 
 type InputOutcome struct {
@@ -108,6 +109,14 @@ const (
 	ShotRejectInvalidPlayer ShotRejectReason = "invalid_player"
 	ShotRejectNotAlive      ShotRejectReason = "not_alive"
 	ShotRejectReload        ShotRejectReason = "reload"
+	ShotRejectIntermission  ShotRejectReason = "intermission"
+)
+
+type Phase string
+
+const (
+	PhasePlaying      Phase = "playing"
+	PhaseIntermission Phase = "intermission"
 )
 
 type ShootOutcome struct {
@@ -152,13 +161,15 @@ type PlayerSnapshot struct {
 }
 
 type Snapshot struct {
-	Time        float64          `json:"time"`
-	Round       int              `json:"round"`
-	RoundTime   float64          `json:"round_time"`
-	Players     []PlayerSnapshot `json:"players"`
-	Standings   []PlayerSnapshot `json:"standings"`
-	Shots       []ShotSnapshot   `json:"shots"`
-	ActiveShots int              `json:"active_shots"`
+	Time             float64          `json:"time"`
+	Round            int              `json:"round"`
+	Phase            Phase            `json:"phase"`
+	RoundTime        float64          `json:"round_time"`
+	IntermissionTime float64          `json:"intermission_time"`
+	Players          []PlayerSnapshot `json:"players"`
+	Standings        []PlayerSnapshot `json:"standings"`
+	Shots            []ShotSnapshot   `json:"shots"`
+	ActiveShots      int              `json:"active_shots"`
 }
 
 type Event struct {
@@ -187,8 +198,9 @@ type Rules struct {
 	TickRate     int `json:"tick_rate"`
 	SnapshotRate int `json:"snapshot_rate"`
 
-	MaxPlayers   int     `json:"max_players"`
-	RoundSeconds float64 `json:"round_seconds"`
+	MaxPlayers          int     `json:"max_players"`
+	RoundSeconds        float64 `json:"round_seconds"`
+	IntermissionSeconds float64 `json:"intermission_seconds"`
 
 	MoveSpeed float32 `json:"move_speed"`
 	JumpSpeed float32 `json:"jump_speed"`

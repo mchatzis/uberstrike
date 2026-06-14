@@ -879,32 +879,62 @@ func TestRoundResetEmitsMatchEventsAndClearsScores(t *testing.T) {
 	player.Score = 150
 	player.Kills = 1
 	player.Deaths = 2
+	player.Streak = 5
 	room.Time = room.RoundEndsAt
 	room.Step(1.0 / TickRate)
 
 	snapshot := room.Snapshot()
-	if snapshot.Round != 2 {
-		t.Fatalf("expected round 2 after reset, got %d", snapshot.Round)
+	if snapshot.Phase != PhaseIntermission {
+		t.Fatalf("expected intermission after round end, got phase=%q", snapshot.Phase)
+	}
+	if snapshot.Round != 1 {
+		t.Fatalf("expected round 1 during intermission, got %d", snapshot.Round)
 	}
 	playerSnapshot, ok := room.Player(id)
 	if !ok {
-		t.Fatal("player missing after round reset")
+		t.Fatal("player missing after round end")
 	}
-	if playerSnapshot.Score != 0 || playerSnapshot.Kills != 0 || playerSnapshot.Deaths != 0 {
-		t.Fatalf("expected reset stats, got score=%d kills=%d deaths=%d", playerSnapshot.Score, playerSnapshot.Kills, playerSnapshot.Deaths)
+	if playerSnapshot.Score != 150 || playerSnapshot.Kills != 1 || playerSnapshot.Streak != 5 {
+		t.Fatalf("expected stats preserved during intermission, got score=%d kills=%d streak=%d", playerSnapshot.Score, playerSnapshot.Kills, playerSnapshot.Streak)
 	}
 
-	var ended, started bool
-	for _, event := range room.DrainEvents() {
+	events := room.DrainEvents()
+	var ended bool
+	for _, event := range events {
 		if event.Type == "match_ended" {
 			ended = true
 		}
+	}
+	if !ended {
+		t.Fatalf("expected match_ended event during intermission, got %+v", events)
+	}
+
+	finishIntermission(room)
+
+	snapshot = room.Snapshot()
+	if snapshot.Round != 2 {
+		t.Fatalf("expected round 2 after intermission, got %d", snapshot.Round)
+	}
+	if snapshot.Phase != PhasePlaying {
+		t.Fatalf("expected playing phase after intermission, got %q", snapshot.Phase)
+	}
+	playerSnapshot, ok = room.Player(id)
+	if !ok {
+		t.Fatal("player missing after round reset")
+	}
+	if playerSnapshot.Score != 0 || playerSnapshot.Kills != 0 || playerSnapshot.Deaths != 0 || playerSnapshot.Streak != 0 {
+		t.Fatalf("expected reset stats, got score=%d kills=%d deaths=%d streak=%d", playerSnapshot.Score, playerSnapshot.Kills, playerSnapshot.Deaths, playerSnapshot.Streak)
+	}
+
+	events = room.DrainEvents()
+	var started bool
+	for _, event := range events {
 		if event.Type == "match_started" {
 			started = true
 		}
 	}
-	if !ended || !started {
-		t.Fatalf("expected match ended and started events, got ended=%v started=%v", ended, started)
+	if !started {
+		t.Fatalf("expected match_started after intermission, got %+v", events)
 	}
 }
 
@@ -921,6 +951,7 @@ func TestRoundResetAssignsDistinctSpawnPositions(t *testing.T) {
 	second, _ := room.Join("Second")
 	room.Time = room.RoundEndsAt
 	room.Step(1.0 / TickRate)
+	finishIntermission(room)
 
 	firstPlayer, _ := room.Player(first)
 	secondPlayer, _ := room.Player(second)
@@ -966,6 +997,41 @@ func lastShotRejected(events []Event) ShotResolvedEvent {
 		}
 	}
 	return rejected
+}
+
+func finishIntermission(room *Room) {
+	room.Time = room.IntermissionEndsAt
+	room.Step(1.0 / TickRate)
+}
+
+func TestIntermissionFreezesGameplay(t *testing.T) {
+	room := NewRoom(DefaultArena())
+	id, _ := room.Join("Player")
+	player := room.players[id]
+	player.Score = 200
+	room.Time = room.RoundEndsAt
+	room.Step(1.0 / TickRate)
+
+	posBefore := player.Pos
+	player.Input.Forward = true
+	outcome := room.SetInputDetailed(id, player.Input)
+	if outcome.Accepted {
+		t.Fatal("expected input rejected during intermission")
+	}
+	if outcome.RejectReason != InputRejectIntermission {
+		t.Fatalf("expected intermission reject reason, got %q", outcome.RejectReason)
+	}
+	room.Step(1.0 / TickRate)
+	if player.Pos != posBefore {
+		t.Fatalf("expected player frozen during intermission, moved from %+v to %+v", posBefore, player.Pos)
+	}
+	shootOutcome := room.ShootDetailed(id, room.Time)
+	if shootOutcome.Accepted {
+		t.Fatal("expected shoot rejected during intermission")
+	}
+	if shootOutcome.RejectReason != ShotRejectIntermission {
+		t.Fatalf("expected intermission shoot reject, got %q", shootOutcome.RejectReason)
+	}
 }
 
 func distance(a, b Vec3) float32 {

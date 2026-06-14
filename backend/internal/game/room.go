@@ -7,10 +7,12 @@ import (
 )
 
 type Room struct {
-	Arena       Arena
-	Time        float64
-	RoundEndsAt float64
-	Round       int
+	Arena              Arena
+	Time               float64
+	RoundEndsAt        float64
+	IntermissionEndsAt float64
+	Phase              Phase
+	Round              int
 
 	players    map[PlayerID]*Player
 	history    map[PlayerID]PlayerHistory
@@ -28,6 +30,7 @@ func NewRoom(arena Arena) *Room {
 	room := &Room{
 		Arena:       arena,
 		Round:       1,
+		Phase:       PhasePlaying,
 		RoundEndsAt: RoundSeconds,
 		players:     make(map[PlayerID]*Player),
 		history:     make(map[PlayerID]PlayerHistory),
@@ -96,7 +99,9 @@ func (r *Room) LeaveWithReason(id PlayerID, reason LeaveReason) bool {
 func (r *Room) ResetMatch() Snapshot {
 	r.Time = 0
 	r.Round = 1
+	r.Phase = PhasePlaying
 	r.RoundEndsAt = RoundSeconds
+	r.IntermissionEndsAt = 0
 	r.shots = make(map[ShotID]*Shot)
 	r.history = make(map[PlayerID]PlayerHistory, len(r.players))
 	r.nextShot = 1
@@ -116,6 +121,7 @@ func (r *Room) ResetMatch() Snapshot {
 		player.Score = 0
 		player.Kills = 0
 		player.Deaths = 0
+		player.Streak = 0
 		player.LastShotAt = newShotTimes(-ReloadDelay)
 		player.RespawnAt = 0
 		player.BotNextAt = 0
@@ -145,6 +151,9 @@ func (r *Room) SetInputDetailed(id PlayerID, input PlayerInput) InputOutcome {
 	if player.IsBot {
 		return InputOutcome{Sequence: input.Sequence, RejectReason: InputRejectBot}
 	}
+	if r.Phase == PhaseIntermission {
+		return InputOutcome{Sequence: input.Sequence, RejectReason: InputRejectIntermission}
+	}
 	if input.Sequence != 0 && player.Input.Sequence != 0 && sequenceOlder(input.Sequence, player.Input.Sequence) {
 		return InputOutcome{Sequence: input.Sequence, RejectReason: InputRejectStale}
 	}
@@ -162,6 +171,10 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 	if player == nil {
 		r.recordShotRejected(id, ShotRejectInvalidPlayer, Vec3{}, 0)
 		return ShootOutcome{RejectReason: ShotRejectInvalidPlayer}
+	}
+	if r.Phase == PhaseIntermission {
+		r.recordShotRejected(id, ShotRejectIntermission, player.Pos, player.reloadReadyAt(effectiveWeapon(player)))
+		return ShootOutcome{RejectReason: ShotRejectIntermission}
 	}
 	weapon := effectiveWeapon(player)
 	if !player.Alive {
@@ -243,6 +256,10 @@ func (r *Room) Step(dt float64) {
 		return
 	}
 	r.Time += dt
+	if r.Phase == PhaseIntermission {
+		r.processRound()
+		return
+	}
 	r.updateBots()
 	for _, player := range r.players {
 		if player.Alive {
@@ -280,22 +297,38 @@ func (r *Room) Snapshot() Snapshot {
 	}
 	sort.Slice(shots, func(i, j int) bool { return shots[i].ShotID < shots[j].ShotID })
 	return Snapshot{
-		Time:        r.Time,
-		Round:       r.Round,
-		RoundTime:   math.Max(0, r.RoundEndsAt-r.Time),
-		Players:     players,
-		Standings:   standings,
-		Shots:       shots,
-		ActiveShots: len(shots),
+		Time:             r.Time,
+		Round:            r.Round,
+		Phase:            r.Phase,
+		RoundTime:        roundTime(r),
+		IntermissionTime: intermissionTime(r),
+		Players:          players,
+		Standings:        standings,
+		Shots:            shots,
+		ActiveShots:      len(shots),
 	}
+}
+
+func roundTime(r *Room) float64 {
+	if r.Phase != PhasePlaying {
+		return 0
+	}
+	return math.Max(0, r.RoundEndsAt-r.Time)
+}
+
+func intermissionTime(r *Room) float64 {
+	if r.Phase != PhaseIntermission {
+		return 0
+	}
+	return math.Max(0, r.IntermissionEndsAt-r.Time)
 }
 
 func (r *Room) Stats() RoomStats {
 	stats := RoomStats{
-		Time:          r.Time,
-		Round:         r.Round,
-		RoundTime:     math.Max(0, r.RoundEndsAt-r.Time),
-		Players:       len(r.players),
+		Time:             r.Time,
+		Round:            r.Round,
+		RoundTime:        roundTime(r),
+		Players:          len(r.players),
 		ActiveShots:   len(r.shots),
 		PendingEvents: len(r.events),
 	}
@@ -313,19 +346,33 @@ func (r *Room) Stats() RoomStats {
 }
 
 func (r *Room) processRound() {
-	if r.Time < r.RoundEndsAt {
-		return
+	switch r.Phase {
+	case PhasePlaying:
+		if r.Time < r.RoundEndsAt {
+			return
+		}
+		standings := r.Snapshot().Standings
+		r.shots = make(map[ShotID]*Shot)
+		r.Phase = PhaseIntermission
+		r.IntermissionEndsAt = r.Time + IntermissionSeconds
+		r.events = append(r.events, Event{
+			Type:       "match_ended",
+			Time:       r.Time,
+			MatchEnded: &MatchEndedEvent{Round: r.Round, Standings: standings},
+		})
+	case PhaseIntermission:
+		if r.Time < r.IntermissionEndsAt {
+			return
+		}
+		r.startNextRound()
 	}
+}
 
-	standings := r.Snapshot().Standings
-	r.events = append(r.events, Event{
-		Type:       "match_ended",
-		Time:       r.Time,
-		MatchEnded: &MatchEndedEvent{Round: r.Round, Standings: standings},
-	})
-
+func (r *Room) startNextRound() {
 	r.Round++
+	r.Phase = PhasePlaying
 	r.RoundEndsAt = r.Time + RoundSeconds
+	r.IntermissionEndsAt = 0
 	r.shots = make(map[ShotID]*Shot)
 	positions := r.roundSpawnPositions()
 	for _, player := range r.players {
@@ -337,6 +384,7 @@ func (r *Room) processRound() {
 		player.Score = 0
 		player.Kills = 0
 		player.Deaths = 0
+		player.Streak = 0
 		player.RespawnAt = 0
 		player.LastShotAt = newShotTimes(r.Time - ReloadDelay)
 		r.recordSample(player)

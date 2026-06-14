@@ -60,6 +60,10 @@ export class Hud {
   private readonly deathOverlay: HTMLElement;
   private readonly scoreboard: HTMLElement;
   private readonly killFeed: HTMLElement;
+  private readonly intermissionOverlay: HTMLElement;
+  private readonly intermissionTitle: HTMLElement;
+  private readonly intermissionCountdown: HTMLElement;
+  private readonly intermissionPlacement: HTMLElement;
   private readonly toggleScoreButton: HTMLButtonElement;
   private readonly toggleDebugButton: HTMLButtonElement;
   private readonly mobileHud: boolean;
@@ -78,6 +82,13 @@ export class Hud {
         <div id="crosshair"><span></span></div>
         <div id="damage-flash"></div>
         <div id="death-overlay"></div>
+        <section id="intermission-overlay" aria-live="polite">
+          <div class="intermission-card">
+            <div id="intermission-title">Round complete</div>
+            <div id="intermission-countdown">Next round in --</div>
+            <div id="intermission-placement"></div>
+          </div>
+        </section>
         <div id="pointer-hint">Click arena to focus</div>
 
         <div id="left-joystick-zone" class="joystick-zone"></div>
@@ -162,6 +173,10 @@ export class Hud {
     this.deathOverlay = this.required('death-overlay');
     this.scoreboard = this.required('scoreboard');
     this.killFeed = this.required('kill-feed');
+    this.intermissionOverlay = this.required('intermission-overlay');
+    this.intermissionTitle = this.required('intermission-title');
+    this.intermissionCountdown = this.required('intermission-countdown');
+    this.intermissionPlacement = this.required('intermission-placement');
     this.toggleScoreButton = this.required('toggle-score-button') as HTMLButtonElement;
     this.toggleDebugButton = this.required('toggle-debug-button') as HTMLButtonElement;
 
@@ -293,6 +308,27 @@ export class Hud {
     this.killFeed.replaceChildren();
   }
 
+  setIntermission(active: boolean, data?: { round: number; timeRemaining: number; placement: number | null }) {
+    this.root.classList.toggle('intermission-active', active);
+    this.intermissionOverlay.classList.toggle('visible', active);
+    if (!active) {
+      this.intermissionTitle.textContent = 'Round complete';
+      this.intermissionCountdown.textContent = 'Next round in --';
+      this.intermissionPlacement.textContent = '';
+      return;
+    }
+    this.intermissionTitle.textContent = `Round ${data?.round ?? ''} complete`;
+    const seconds = Math.max(0, Math.ceil(data?.timeRemaining ?? 0));
+    this.intermissionCountdown.textContent = `Next round in ${seconds}s`;
+    if (data?.placement && data.placement <= 3) {
+      this.intermissionPlacement.textContent = `You placed ${ordinal(data.placement)}!`;
+    } else if (data?.placement) {
+      this.intermissionPlacement.textContent = `You placed ${ordinal(data.placement)}`;
+    } else {
+      this.intermissionPlacement.textContent = '';
+    }
+  }
+
   update(data: HudData) {
     const local = data.localPlayer;
     const maxHealth = 100;
@@ -301,10 +337,14 @@ export class Hud {
     this.healthValue.textContent = local ? `${Math.max(0, health)}` : '--';
     this.healthFill.style.width = `${healthPercent}%`;
 
-    this.roundTime.textContent = formatTime(data.snapshot?.round_time ?? 0);
+    this.roundTime.textContent =
+      data.snapshot?.phase === 'intermission'
+        ? formatTime(data.snapshot.intermission_time)
+        : formatTime(data.snapshot?.round_time ?? 0);
     this.reloadStatus.textContent = reloadText(local, data.serverNow);
     this.respawnStatus.textContent = respawnText(local, data.serverNow);
-    this.deathOverlay.classList.toggle('visible', Boolean(local && !local.alive));
+    const showDeathOverlay = Boolean(local && !local.alive && data.snapshot?.phase !== 'intermission');
+    this.deathOverlay.classList.toggle('visible', showDeathOverlay);
     this.renderScoreboard(data.snapshot, data.localPlayerId);
     this.renderDebug(data);
   }
@@ -439,6 +479,23 @@ const formatMs = (milliseconds: number | null): string => (milliseconds === null
 const formatSecondsAsMs = (seconds: number | null, width = 0): string => {
   const value = seconds === null ? '--' : `${Math.max(0, seconds * 1000).toFixed(0)}ms`;
   return width > 0 ? value.padStart(width, ' ') : value;
+};
+
+const ordinal = (value: number): string => {
+  const mod100 = value % 100;
+  if (mod100 >= 11 && mod100 <= 13) {
+    return `${value}th`;
+  }
+  switch (value % 10) {
+    case 1:
+      return `${value}st`;
+    case 2:
+      return `${value}nd`;
+    case 3:
+      return `${value}rd`;
+    default:
+      return `${value}th`;
+  }
 };
 
 const randomName = () => `Sniper${Math.floor(100 + Math.random() * 900)}`;

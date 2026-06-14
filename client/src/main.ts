@@ -49,6 +49,7 @@ let pointerLocked = false;
 let softFocused = false;
 let jumpBufferedUntil = 0;
 let selectedWeapon = 0;
+let lastPhase: string | undefined;
 const pendingShots = new Map<number, { origin: Vec3; weapon: number }>();
 
 const JUMP_BUFFER_SECONDS = 0.14;
@@ -328,9 +329,12 @@ function handleEvents(events: GameEvent[]) {
         break;
       case 'match_started':
         hud.clearKillFeed();
+        hud.setIntermission(false);
+        selectedWeapon = baseWeaponId();
         hud.message(`Round ${event.match_started?.round ?? ''} started`, 'good');
         break;
       case 'match_ended':
+        clearScopedAim();
         hud.message(`Round ${event.match_ended?.round ?? ''} ended`, 'info');
         break;
       default:
@@ -422,7 +426,7 @@ function frame() {
   const dt = Math.min(0.05, Math.max(0, now - lastFrame));
   lastFrame = now;
 
-  if (joined && arena && rules) {
+  if (joined && arena && rules && !inIntermission()) {
     if (mobileControls.enabled) {
       mobileControls.applyFrame(keys, aim, dt);
       updateScopedAim();
@@ -470,27 +474,56 @@ function frame() {
   }
 
   const snapshot = snapshots.latest();
+  const intermission = inIntermission(snapshot);
+  if (intermission && lastPhase !== 'intermission') {
+    clearScopedAim();
+    if (document.pointerLockElement === renderer.domElement) {
+      document.exitPointerLock();
+    }
+  }
+  lastPhase = snapshot?.phase;
+
   const serverNow = estimatedServerNow();
   const renderTime = snapshot ? (serverNow ?? snapshot.time) - updateInterpolationDelay(dt, serverNow, snapshot.time) : 0;
   sampleSnapshotMetrics(now);
-  const players = snapshot ? snapshots.interpolatedPlayers(renderTime) : [];
-  const scoped = joined && inputFocused() && aim.scoped;
+  const players = snapshot && !intermission ? snapshots.interpolatedPlayers(renderTime) : [];
+  const scoped = joined && !intermission && inputFocused() && aim.scoped;
   hud.setScoped(scoped);
   renderer.update({
-    local: renderPrediction(),
+    local: intermission ? null : renderPrediction(),
     players,
-    shots: snapshot?.shots ?? [],
+    shots: intermission ? [] : (snapshot?.shots ?? []),
     localPlayerId,
     serverNow: serverNow ?? snapshot?.time ?? 0,
     scoped,
     weapon: selectedWeapon,
-    trajectory: currentTrajectory(),
+    trajectory: intermission ? null : currentTrajectory(),
+    intermission: intermission
+      ? {
+          active: true,
+          standings: snapshot?.standings ?? [],
+          timeRemaining: snapshot?.intermission_time ?? 0,
+          round: snapshot?.round ?? 0,
+        }
+      : null,
   });
 
   const moving = keys.forward || keys.back || keys.left || keys.right;
   const local = snapshots.localPlayer(localPlayerId);
-  audio.setSteps(joined && inputFocused() && moving && Boolean(local?.alive) && Boolean(local?.on_ground));
-  updateHud();
+  audio.setSteps(joined && !intermission && inputFocused() && moving && Boolean(local?.alive) && Boolean(local?.on_ground));
+  updateHud(intermission);
+}
+
+function inIntermission(snapshot: Snapshot | undefined = snapshots.latest()): boolean {
+  return snapshot?.phase === 'intermission';
+}
+
+function localPlacement(snapshot: Snapshot | undefined, playerId: PlayerId | undefined): number | null {
+  if (!snapshot || !playerId) {
+    return null;
+  }
+  const index = snapshot.standings.findIndex((player) => player.id === playerId);
+  return index >= 0 ? index + 1 : null;
 }
 
 function renderPrediction(): PredictionState | null {
@@ -674,6 +707,9 @@ function inputSendInterval(): number {
 }
 
 function tryShoot() {
+  if (inIntermission()) {
+    return;
+  }
   const local = snapshots.localPlayer(localPlayerId);
   if (!local?.alive) {
     hud.message('Respawning', 'bad');
@@ -758,12 +794,13 @@ function snapshotAgeMax(): number | null {
   return Math.max(...snapshotAgeSamples.map((sample) => sample.value));
 }
 
-function updateHud() {
+function updateHud(intermission = inIntermission()) {
+  const snapshot = snapshots.latest();
   hud.update({
     connection: connection.status(),
     localPlayerId,
     localPlayer: snapshots.localPlayer(localPlayerId),
-    snapshot: snapshots.latest(),
+    snapshot,
     serverNow: estimatedServerNow(),
     snapshotAge: snapshotAge(),
     snapshotAgeAvg: snapshotAgeAverage(),
@@ -771,6 +808,16 @@ function updateHud() {
     interpolationDelay,
   });
   hud.setWeapon(weaponLabel(selectedWeapon), selectedWeapon !== baseWeaponId());
+  hud.setIntermission(
+    intermission,
+    intermission
+      ? {
+          round: snapshot?.round ?? 0,
+          timeRemaining: snapshot?.intermission_time ?? 0,
+          placement: localPlacement(snapshot, localPlayerId),
+        }
+      : undefined,
+  );
 }
 
 function nameFor(playerId: PlayerId | undefined): string {
@@ -829,6 +876,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function inputFocused(): boolean {
+  if (inIntermission()) {
+    return false;
+  }
   if (mobileControls.enabled && joined) {
     return true;
   }

@@ -39,6 +39,7 @@ export interface Rules {
   snapshot_rate: number;
   max_players: number;
   round_seconds: number;
+  intermission_seconds: number;
   move_speed: number;
   jump_speed: number;
   gravity: number;
@@ -137,10 +138,14 @@ export interface ShotSnapshot {
   weapon: number;
 }
 
+export type MatchPhase = 'playing' | 'intermission' | string;
+
 export interface Snapshot {
   time: number;
   round: number;
+  phase: MatchPhase;
   round_time: number;
+  intermission_time: number;
   players: PlayerSnapshot[];
   standings: PlayerSnapshot[];
   shots: ShotSnapshot[];

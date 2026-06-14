@@ -6,8 +6,9 @@ const (
 	TickRate     = 60
 	SnapshotRate = 60
 
-	MaxPlayers   = 10
-	RoundSeconds = 5 * 60
+	MaxPlayers           = 10
+	RoundSeconds         = 5 * 60
+	IntermissionSeconds  = 8.0
 
 	MoveSpeed = float32(14)
 	JumpSpeed = float32(36)
@@ -73,8 +74,9 @@ func CurrentRules() Rules {
 		TickRate:     TickRate,
 		SnapshotRate: SnapshotRate,
 
-		MaxPlayers:   MaxPlayers,
-		RoundSeconds: RoundSeconds,
+		MaxPlayers:          MaxPlayers,
+		RoundSeconds:        RoundSeconds,
+		IntermissionSeconds: IntermissionSeconds,
 
 		MoveSpeed: MoveSpeed,
 		JumpSpeed: JumpSpeed,
