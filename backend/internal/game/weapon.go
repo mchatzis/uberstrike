@@ -63,6 +63,9 @@ type WeaponDef struct {
 	Color     uint32 `json:"color"`
 	Sound     string `json:"sound"`
 	ViewModel string `json:"view_model"`
+	// RevealMode controls client-only target reveal affordances. It is separate
+	// from PenetratesWalls so wall-piercing weapons do not automatically get X-ray.
+	RevealMode string `json:"reveal_mode"`
 }
 
 // weaponCatalog is the single source of truth for weapon data. It currently
@@ -116,7 +119,7 @@ var weaponCatalog = []WeaponDef{
 		MoveSpeedMul: 0.9, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: HarpoonRange, GravityScale: 0, PenetratesWalls: true,
 		ScopeMode: "sniper",
-		Color:     0x29d4c4, Sound: "harpoon", ViewModel: "harpoon",
+		Color:     0x29d4c4, Sound: "harpoon", ViewModel: "harpoon", RevealMode: "xray_all",
 	},
 	{
 		ID: WeaponShotgun, Name: "Shotgun", Kind: KindHitscan, UnlockStreak: ShotgunUnlockStreak,
@@ -130,6 +133,14 @@ var weaponCatalog = []WeaponDef{
 		ProjectileSpeed: 300,
 		ScopeMode:       "none",
 		Color:           0xf2b14c, Sound: "shotgun", ViewModel: "shotgun",
+	},
+	{
+		ID: WeaponLance, Name: "Lance Rifle", Kind: KindHitscan, UnlockStreak: LanceUnlockStreak,
+		Cooldown: ReloadDelay, BodyDamage: LanceBodyDamage, HeadDamage: LanceHeadDamage,
+		MoveSpeedMul: 0.9, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
+		Range: LanceRange, GravityScale: 0, PenetratesWalls: true,
+		ScopeMode: "sniper",
+		Color:     0x66f2ff, Sound: "lance", ViewModel: "lance", RevealMode: "aim_tag_through_walls",
 	},
 }
 

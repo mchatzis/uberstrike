@@ -1,10 +1,11 @@
-type SoundName = 'shot' | 'shotgun' | 'laser' | 'harpoon' | 'baseball-hit' | 'explosion' | 'impact' | 'headshot' | 'damage' | 'steps';
+type SoundName = 'shot' | 'shotgun' | 'laser' | 'harpoon' | 'lance' | 'baseball-hit' | 'explosion' | 'impact' | 'headshot' | 'damage' | 'steps';
 
 const soundFiles: Record<SoundName, string> = {
   shot: '/sounds/sniper.mp3',
   shotgun: '/sounds/shotgun.mp3',
   laser: '/sounds/laser.mp3',
   harpoon: '/sounds/harpoon.mp3',
+  lance: '/sounds/lance.mp3',
   'baseball-hit': '/sounds/baseball-hit.mp3',
   explosion: '/sounds/explosion.mp3',
   impact: '/sounds/impact.mp3',
@@ -21,6 +22,7 @@ const volumes: Record<SoundName, number> = {
   shotgun: 0.4 * SFX_VOLUME_SCALE,
   laser: 0.6 * SFX_VOLUME_SCALE,
   harpoon: 0.6 * SFX_VOLUME_SCALE,
+  lance: 0.65 * SFX_VOLUME_SCALE,
   'baseball-hit': 0.6 * SFX_VOLUME_SCALE,
   explosion: 0.7 * SFX_VOLUME_SCALE,
   impact: 0.28 * SFX_VOLUME_SCALE,

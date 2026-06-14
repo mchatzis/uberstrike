@@ -39,7 +39,8 @@ const (
 	WeaponGrenade uint8 = 4
 	WeaponHarpoon uint8 = 5
 	WeaponShotgun uint8 = 6
-	WeaponCount         = 7
+	WeaponLance   uint8 = 7
+	WeaponCount         = 8
 
 	LaserRange = float32(600)
 
@@ -69,6 +70,14 @@ const (
 	ShotgunRange        = float32(110)
 	ShotgunCooldown     = 0.9
 	ShotgunUnlockStreak = 1
+
+	// Lance Rifle: a long-range wall-piercing hitscan sniper. It deliberately does
+	// not grant the harpoon's omniscient X-ray silhouettes; clients only reveal
+	// aimed-at name tags for it.
+	LanceRange        = float32(900)
+	LanceBodyDamage   = 100
+	LanceHeadDamage   = 150
+	LanceUnlockStreak = 1
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25

@@ -94,6 +94,7 @@ export interface WeaponDef {
   color: number;
   sound: string;
   view_model: string;
+  reveal_mode: string;
 }
 
 export interface PlayerInput {

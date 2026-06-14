@@ -17,6 +17,7 @@ interface PlayerVisual {
   grenadeWeapon: THREE.Group;
   harpoonWeapon: THREE.Group;
   shotgunWeapon: THREE.Group;
+  lanceWeapon: THREE.Group;
   xraySilhouette: THREE.Group;
   materials: THREE.Material[];
   mixer: THREE.AnimationMixer | null;
@@ -188,6 +189,7 @@ export class GameRenderer {
   private readonly grenadeViewModel: THREE.Group;
   private readonly harpoonViewModel: THREE.Group;
   private readonly shotgunViewModel: THREE.Group;
+  private readonly lanceViewModel: THREE.Group;
   private readonly trajectoryGroup = new THREE.Group();
   private readonly trajectoryArcMaterial: THREE.MeshBasicMaterial;
   private readonly trajectoryArc: THREE.Mesh;
@@ -235,6 +237,7 @@ export class GameRenderer {
     this.grenadeViewModel = this.createGrenadeViewModel();
     this.harpoonViewModel = this.createHarpoonViewModel();
     this.shotgunViewModel = this.createShotgunViewModel();
+    this.lanceViewModel = this.createLanceViewModel();
     this.viewModelRoot.add(
       this.rifleViewModel,
       this.laserViewModel,
@@ -243,6 +246,7 @@ export class GameRenderer {
       this.grenadeViewModel,
       this.harpoonViewModel,
       this.shotgunViewModel,
+      this.lanceViewModel,
     );
     this.camera.add(this.viewModelRoot);
     this.scene.add(this.camera);
@@ -499,6 +503,7 @@ export class GameRenderer {
       grenadeWeapon: weapons.grenadeWeapon,
       harpoonWeapon: weapons.harpoonWeapon,
       shotgunWeapon: weapons.shotgunWeapon,
+      lanceWeapon: weapons.lanceWeapon,
       xraySilhouette,
       materials: this.collectMaterials(model.root),
       mixer: null,
@@ -666,12 +671,18 @@ export class GameRenderer {
       ? this.laserViewModel
       : this.harpoonViewModel.visible
         ? this.harpoonViewModel
-        : null;
+        : this.lanceViewModel.visible
+          ? this.lanceViewModel
+          : null;
     const world = new THREE.Vector3();
     if (viewModel) {
       viewModel.updateMatrixWorld(true);
       const emitterLocal =
-        viewModel === this.laserViewModel ? new THREE.Vector3(0, 0.01, -0.31) : new THREE.Vector3(0, 0.015, -0.6);
+        viewModel === this.laserViewModel
+          ? new THREE.Vector3(0, 0.01, -0.31)
+          : viewModel === this.harpoonViewModel
+            ? new THREE.Vector3(0, 0.015, -0.6)
+            : new THREE.Vector3(0, 0.02, -0.56);
       world.copy(emitterLocal).applyMatrix4(viewModel.matrixWorld);
     } else {
       world.copy(new THREE.Vector3(0.14, -0.12, -0.52)).applyMatrix4(this.camera.matrixWorld);
@@ -765,6 +776,7 @@ export class GameRenderer {
     this.grenadeViewModel.visible = alive && view === 'grenade';
     this.harpoonViewModel.visible = alive && view === 'harpoon';
     this.shotgunViewModel.visible = alive && view === 'shotgun';
+    this.lanceViewModel.visible = alive && view === 'lance';
   }
 
   private buildRifleWeapon(): THREE.Group {
@@ -1082,6 +1094,51 @@ export class GameRenderer {
     return group;
   }
 
+  private buildLanceWeapon(): THREE.Group {
+    const group = new THREE.Group();
+    const LANCE_CYAN = 0x66f2ff;
+    const metal = (color: number, emissive = 0, emissiveIntensity = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.5, emissive, emissiveIntensity });
+    const glow = (color: number, opacity = 0.9) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.18), metal(0x263238));
+    stock.position.set(0, -0.02, 0.13);
+    group.add(stock);
+
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.2), metal(0x3a4b52, LANCE_CYAN, 0.12));
+    receiver.position.set(0, 0.005, -0.04);
+    group.add(receiver);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.54, 10), metal(0xbceff2, LANCE_CYAN, 0.22));
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.02, -0.34);
+    group.add(barrel);
+
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.48), glow(LANCE_CYAN, 0.72));
+    rail.position.set(0, 0.055, -0.3);
+    group.add(rail);
+
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.18, 12), metal(0x15262c, LANCE_CYAN, 0.18));
+    scope.rotation.z = Math.PI / 2;
+    scope.position.set(0, 0.1, -0.08);
+    group.add(scope);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), glow(0xd9fdff, 0.96));
+    muzzle.position.set(0, 0.02, -0.62);
+    group.add(muzzle);
+
+    return group;
+  }
+
+  private createLanceViewModel(): THREE.Group {
+    const group = this.buildLanceWeapon();
+    group.position.set(0.19, -0.21, -0.34);
+    group.rotation.set(-0.04, 0.04, 0);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
+  }
+
   // A quick cone of muzzle tracers for the shotgun blast. Purely cosmetic — the actual
   // hits arrive as per-target shot_resolved events (impact sparks + damage).
   addShotgunBlast(origin: Vec3, velocity: Vec3, local: boolean, pelletCount: number, spreadDeg: number, color: number) {
@@ -1155,6 +1212,7 @@ export class GameRenderer {
     grenadeWeapon: THREE.Group;
     harpoonWeapon: THREE.Group;
     shotgunWeapon: THREE.Group;
+    lanceWeapon: THREE.Group;
   } {
     const weaponRoot = new THREE.Group();
     const rifleWeapon = this.buildRifleWeapon();
@@ -1164,6 +1222,7 @@ export class GameRenderer {
     const grenadeWeapon = this.buildGrenadeWeapon();
     const harpoonWeapon = this.buildHarpoonWeapon();
     const shotgunWeapon = this.buildShotgunWeapon();
+    const lanceWeapon = this.buildLanceWeapon();
     const scale = this.computeWorldWeaponScale();
     rifleWeapon.scale.setScalar(scale);
     laserWeapon.scale.setScalar(scale);
@@ -1172,6 +1231,7 @@ export class GameRenderer {
     grenadeWeapon.scale.setScalar(scale);
     harpoonWeapon.scale.setScalar(scale);
     shotgunWeapon.scale.setScalar(scale);
+    lanceWeapon.scale.setScalar(scale);
     rifleWeapon.rotation.set(-0.06, 0, 0.02);
     laserWeapon.rotation.set(-0.04, 0, 0);
     clubWeapon.rotation.set(-0.04, 0, 0);
@@ -1179,7 +1239,8 @@ export class GameRenderer {
     grenadeWeapon.rotation.set(-0.04, 0, 0);
     harpoonWeapon.rotation.set(-0.04, 0, 0);
     shotgunWeapon.rotation.set(-0.04, 0, 0);
-    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon, shotgunWeapon);
+    lanceWeapon.rotation.set(-0.04, 0, 0);
+    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon, shotgunWeapon, lanceWeapon);
     weaponRoot.rotation.y = Math.PI;
     weaponRoot.position.copy(this.worldWeaponOffset(modelKind));
     anchor.add(weaponRoot);
@@ -1188,7 +1249,7 @@ export class GameRenderer {
         object.castShadow = true;
       }
     });
-    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon, shotgunWeapon };
+    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon, shotgunWeapon, lanceWeapon };
   }
 
   private computeWorldWeaponScale(): number {
@@ -1219,6 +1280,7 @@ export class GameRenderer {
     visual.grenadeWeapon.visible = player.alive && view === 'grenade';
     visual.harpoonWeapon.visible = player.alive && view === 'harpoon';
     visual.shotgunWeapon.visible = player.alive && view === 'shotgun';
+    visual.lanceWeapon.visible = player.alive && view === 'lance';
   }
 
   private updateScopedFog(scoped: boolean) {
@@ -1292,6 +1354,7 @@ export class GameRenderer {
       grenadeWeapon: weapons.grenadeWeapon,
       harpoonWeapon: weapons.harpoonWeapon,
       shotgunWeapon: weapons.shotgunWeapon,
+      lanceWeapon: weapons.lanceWeapon,
       xraySilhouette,
       materials: this.collectMaterials(model.root),
       mixer: null,
@@ -1508,17 +1571,17 @@ export class GameRenderer {
     label.style.display = 'none';
   }
 
-  // The harpoon's recon X-ray: simply holding a wall-penetrating weapon reveals every
+  // The harpoon's recon X-ray: simply holding a reveal-enabled weapon reveals every
   // living enemy as a silhouette, anywhere on the map, through walls. No aim or
   // line-of-sight gate — it is a scouting tool you swap to, then swap away to commit.
   private xrayActive(): boolean {
     const def = this.rules?.weapons.find((weapon) => weapon.id === this.localWeapon);
-    return Boolean(def?.penetrates_walls);
+    return def?.reveal_mode === 'xray_all';
   }
 
   // revealed: show the name tag. throughWall: additionally draw the X-ray silhouette.
-  // With the harpoon, every enemy is revealed. Otherwise the name tag shows only when
-  // the aim ray crosses an in-range target with clear line of sight.
+  // With the harpoon, every enemy is revealed. With the Lance Rifle, the name tag can
+  // reveal through walls only while the aim ray crosses an in-range target.
   private revealState(player: PlayerSnapshot): { revealed: boolean; throughWall: boolean } {
     const hidden = { revealed: false, throughWall: false };
     if (!this.rules || !player.alive) {
@@ -1535,13 +1598,23 @@ export class GameRenderer {
     );
     const center = box.getCenter(new THREE.Vector3());
     const distance = this.camera.position.distanceTo(center);
-    if (distance > (this.scoped ? NAME_REVEAL_DIST_SCOPED : NAME_REVEAL_DIST)) {
+    const def = this.rules.weapons.find((weapon) => weapon.id === this.localWeapon);
+    const maxRevealDistance =
+      def?.reveal_mode === 'aim_tag_through_walls' && def.range > 0
+        ? def.range
+        : this.scoped
+          ? NAME_REVEAL_DIST_SCOPED
+          : NAME_REVEAL_DIST;
+    if (distance > maxRevealDistance) {
       return hidden;
     }
     const forward = this.camera.getWorldDirection(new THREE.Vector3());
     this.raycaster.set(this.camera.position, forward);
     if (!this.raycaster.ray.intersectsBox(box)) {
       return hidden;
+    }
+    if (def?.reveal_mode === 'aim_tag_through_walls') {
+      return { revealed: true, throughWall: false };
     }
     return { revealed: this.hasLineOfSight(center, distance), throughWall: false };
   }
