@@ -113,6 +113,8 @@ const PODIUM_SPOTS: PodiumSpot[] = [
   { rank: 3, x: 5.5, height: 1.8, color: 0xc87840 },
 ];
 
+const PODIUM_WINNER_BOUNCE_AMPLITUDE = 0.5;
+const PODIUM_WINNER_BOUNCE_SPEED = 1.35;
 const PODIUM_PLATFORM_WIDTH = 4.2;
 const PODIUM_PLATFORM_DEPTH = 3.2;
 const PODIUM_CAMERA = {
@@ -431,10 +433,12 @@ export class GameRenderer {
       this.updatePlayerAnimation(visual, player);
       visual.weaponRoot.visible = false;
       visual.xraySilhouette.visible = false;
-      visual.group.rotation.y = rank === 1 ? 0 : rank === 2 ? 0.35 : -0.35;
-      visual.group.position.set(spot.x, spot.height, 0);
+      visual.group.rotation.y = rank === 1 ? Math.PI : rank === 2 ? Math.PI - 0.35 : Math.PI + 0.35;
+      const celebrateOffset =
+        rank === 1 ? Math.abs(Math.sin((performance.now() / 1000) * PODIUM_WINNER_BOUNCE_SPEED)) * PODIUM_WINNER_BOUNCE_AMPLITUDE : 0;
+      visual.group.position.set(spot.x, spot.height + celebrateOffset, 0);
       this.tintPlayer(visual, this.playerColor(player), 1);
-      this.updatePodiumLabel(visual.label, player, rank);
+      this.updatePodiumLabel(visual.label, player, rank, visual.group.position.y);
     });
 
     [...this.podiumPlayerVisuals.keys()].forEach((id) => {
@@ -488,15 +492,16 @@ export class GameRenderer {
     return visual;
   }
 
-  private updatePodiumLabel(label: HTMLDivElement, player: PlayerSnapshot, rank: number) {
+  private updatePodiumLabel(label: HTMLDivElement, player: PlayerSnapshot, rank: number, baseY: number) {
     if (!this.rules) {
       return;
     }
-    const head = new THREE.Vector3(player.position.x, player.position.y + this.rules.player_height + 1.1, player.position.z);
     const podiumSpot = PODIUM_SPOTS.find((spot) => spot.rank === rank);
-    if (podiumSpot) {
-      head.set(podiumSpot.x, podiumSpot.height + this.rules.player_height + 1.1, 0);
-    }
+    const head = new THREE.Vector3(
+      podiumSpot?.x ?? player.position.x,
+      baseY + this.rules.player_height + 1.1,
+      0,
+    );
     const projected = head.clone().project(this.camera);
     if (projected.z < -1 || projected.z > 1) {
       this.hideLabel(label);
