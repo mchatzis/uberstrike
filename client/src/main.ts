@@ -459,7 +459,9 @@ function handleShotResolved(event: GameEvent) {
   }
 
   if (resolved.result === 'hit_head') {
-    audio.play('headshot');
+    if (!(resolved.killed && resolved.shooter === localPlayerId)) {
+      audio.play('headshot');
+    }
   } else if (resolved.result === 'hit_body') {
     audio.play('impact');
   }
@@ -508,7 +510,9 @@ function handlePlayerDied(event: GameEvent) {
   if (died.killer === localPlayerId && died.player !== localPlayerId) {
     const headshot = died.result === 'hit_head';
     hud.message(`You ⚔️ ${playerLabel(died.player)}${headshot ? ' 🎯' : ''}`, 'kill');
-    if (!headshot) {
+    if (headshot) {
+      audio.playAfter('success', 'headshot');
+    } else {
       audio.play('success');
     }
     const unlocked = weaponCatalog().find((weapon) => weapon.unlock_streak > 0 && weapon.unlock_streak === died.killer_streak);

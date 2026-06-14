@@ -66,6 +66,22 @@ export class AudioBus {
     audio.play().catch(() => undefined);
   }
 
+  playAfter(first: SoundName, second: SoundName) {
+    const base = this.cache.get(first);
+    if (!base) {
+      this.play(second);
+      return;
+    }
+    const audio = base.cloneNode(true) as HTMLAudioElement;
+    audio.volume = volumes[first];
+    const playSecond = () => {
+      audio.removeEventListener('ended', playSecond);
+      this.play(second);
+    };
+    audio.addEventListener('ended', playSecond);
+    audio.play().catch(() => this.play(second));
+  }
+
   startCharge(chargeSeconds: number) {
     if (chargeSeconds <= 0) {
       return;
