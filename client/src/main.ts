@@ -235,6 +235,12 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     return;
   }
+  if (event.code === 'Enter' && joined) {
+    releaseMovementKeys();
+    hud.openChat();
+    event.preventDefault();
+    return;
+  }
   const slotMatch = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
   if (slotMatch) {
     selectWeaponSlot(Number(slotMatch[1]) - 1);
@@ -260,14 +266,33 @@ document.addEventListener('keyup', (event) => {
   setKey(event.code, false);
 });
 
-window.addEventListener('blur', () => {
-  cancelCharge();
+ui.chatInput.addEventListener('keydown', (event) => {
+  event.stopPropagation();
+  if (event.code === 'Enter') {
+    const text = ui.chatInput.value.trim();
+    if (text) {
+      connection.sendChat(text);
+    }
+    hud.closeChat();
+    event.preventDefault();
+  } else if (event.code === 'Escape') {
+    hud.closeChat();
+    event.preventDefault();
+  }
+});
+
+function releaseMovementKeys() {
   keys.forward = false;
   keys.back = false;
   keys.left = false;
   keys.right = false;
   keys.jump = false;
   jumpBufferedUntil = 0;
+}
+
+window.addEventListener('blur', () => {
+  cancelCharge();
+  releaseMovementKeys();
   clearScopedAim();
   softFocused = false;
   mobileControls.reset();
@@ -334,6 +359,11 @@ function handleEvents(events: GameEvent[]) {
         break;
       case 'player_left':
         hud.message(`${nameFor(event.player_left?.player)} left (${event.player_left?.reason ?? 'left'})`, 'info');
+        break;
+      case 'chat':
+        if (event.chat) {
+          hud.addChatMessage(event.chat.name, event.chat.text, event.chat.player === localPlayerId);
+        }
         break;
       case 'shot_fired':
         if (event.shot_fired) {

@@ -26,6 +26,8 @@ type clientMessage struct {
 
 	Input game.PlayerInput `json:"input,omitempty"`
 
+	Text string `json:"text,omitempty"`
+
 	ClientTime        float64 `json:"client_time,omitempty"`
 	EstimatedFireTime float64 `json:"estimated_fire_time,omitempty"`
 }
@@ -208,6 +210,12 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			sendBestEffort(outbound, serverMessage{Type: "charge_ack", ServerTime: s.runtime.ServerTime(ctx)})
+		case "chat":
+			if playerID == 0 {
+				sendError(outbound, "join_required", "join required")
+				continue
+			}
+			s.runtime.Chat(ctx, playerID, message.Text)
 		case "leave":
 			if playerID != 0 {
 				s.runtime.LeaveWithReason(ctx, playerID, game.LeaveReasonLeft)

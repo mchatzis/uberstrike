@@ -524,6 +524,38 @@ func (r *Room) DrainEvents() []Event {
 	return events
 }
 
+func (r *Room) Chat(id PlayerID, text string) bool {
+	player := r.players[id]
+	if player == nil {
+		return false
+	}
+	clean := sanitizeChatText(text)
+	if clean == "" {
+		return false
+	}
+	r.events = append(r.events, Event{
+		Type: "chat",
+		Time: r.Time,
+		Chat: &ChatEvent{Player: id, Name: player.Name, Text: clean},
+	})
+	return true
+}
+
+func sanitizeChatText(text string) string {
+	text = strings.TrimSpace(text)
+	var b strings.Builder
+	for _, r := range text {
+		if r >= 0x20 && r != 0x7f {
+			b.WriteRune(r)
+		}
+	}
+	clean := strings.TrimSpace(b.String())
+	if len(clean) > maxChatTextLength {
+		clean = clean[:maxChatTextLength]
+	}
+	return clean
+}
+
 func (r *Room) removeShotsForPlayer(id PlayerID) {
 	for shotID, shot := range r.shots {
 		if shot.Shooter == id {

@@ -166,6 +166,10 @@ export class GameConnection {
     this.send({ type: 'shoot_cancel' });
   }
 
+  sendChat(text: string) {
+    this.send({ type: 'chat', text });
+  }
+
   estimatedServerTime(): number | null {
     if (!this.debug.calibrated || this.debug.clockOffset === null) {
       return null;

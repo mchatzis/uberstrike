@@ -231,6 +231,12 @@ export interface MatchEndedEvent {
   standings: PlayerSnapshot[];
 }
 
+export interface ChatEvent {
+  player: PlayerId;
+  name: string;
+  text: string;
+}
+
 export interface GameEvent {
   type:
     | 'player_joined'
@@ -242,6 +248,7 @@ export interface GameEvent {
     | 'player_respawned'
     | 'match_started'
     | 'match_ended'
+    | 'chat'
     | string;
   time: number;
   player_joined?: PlayerJoinedEvent;
@@ -252,6 +259,7 @@ export interface GameEvent {
   player_respawned?: PlayerRespawnedEvent;
   match_started?: MatchStartedEvent;
   match_ended?: MatchEndedEvent;
+  chat?: ChatEvent;
 }
 
 export interface ServerMessage {

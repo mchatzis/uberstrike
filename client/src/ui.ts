@@ -3,6 +3,7 @@ import type { PlayerId, PlayerSnapshot, Snapshot } from './protocol';
 import { isMobileDevice } from './mobile-controls';
 
 export const MAX_PLAYER_NAME_LENGTH = 20;
+export const MAX_CHAT_TEXT_LENGTH = 120;
 
 interface HudData {
   connection: ConnectionDebug;
@@ -35,6 +36,7 @@ export interface UiElements {
   jumpButton: HTMLButtonElement;
   cancelScopeButton: HTMLButtonElement;
   fullscreenButton: HTMLButtonElement;
+  chatInput: HTMLInputElement;
 }
 
 export interface KillFeedEntry {
@@ -71,6 +73,10 @@ export class Hud {
   private readonly toggleDebugButton: HTMLButtonElement;
   private readonly helpOverlay: HTMLElement;
   private readonly helpHint: HTMLElement;
+  private readonly chatLog: HTMLElement;
+  private readonly chatBar: HTMLElement;
+  private readonly chatInput: HTMLInputElement;
+  private chatOpen = false;
   private readonly mobileHud: boolean;
   private scorePanelVisible = false;
   private debugPanelVisible = false;
@@ -111,6 +117,7 @@ export class Hud {
               <div><dt>Cycle weapons</dt><dd>Q / E</dd></div>
               <div><dt>Previous weapon</dt><dd>F</dd></div>
               <div><dt>Weapon slots</dt><dd>1 – 9</dd></div>
+              <div><dt>Chat</dt><dd>Enter</dd></div>
               <div><dt>Focus arena</dt><dd>Click game view</dd></div>
               <div><dt>Release focus</dt><dd>Esc</dd></div>
               <div><dt>Help</dt><dd>H</dd></div>
@@ -186,6 +193,12 @@ export class Hud {
 
           <section id="debug-overlay" class="hud-panel"></section>
           <div id="messages"></div>
+
+          <div id="chat-log" aria-live="polite"></div>
+          <div id="chat-bar">
+            <span class="chat-prompt">Say</span>
+            <input id="chat-input" maxlength="${MAX_CHAT_TEXT_LENGTH}" autocomplete="off" spellcheck="false" />
+          </div>
         </main>
       </div>
     `;
@@ -214,6 +227,9 @@ export class Hud {
     this.toggleDebugButton = this.required('toggle-debug-button') as HTMLButtonElement;
     this.helpOverlay = this.required('help-overlay');
     this.helpHint = this.required('help-hint');
+    this.chatLog = this.required('chat-log');
+    this.chatBar = this.required('chat-bar');
+    this.chatInput = this.required('chat-input') as HTMLInputElement;
 
     const elements = this.elements();
     elements.nameInput.value = (window.localStorage.getItem('robot-sniper.name') || randomName()).slice(0, MAX_PLAYER_NAME_LENGTH);
@@ -244,6 +260,7 @@ export class Hud {
       jumpButton: this.required('jump-button') as HTMLButtonElement,
       cancelScopeButton: this.required('cancel-scope-button') as HTMLButtonElement,
       fullscreenButton: this.required('fullscreen-button') as HTMLButtonElement,
+      chatInput: this.required('chat-input') as HTMLInputElement,
     };
   }
 
@@ -252,6 +269,8 @@ export class Hud {
     this.elements().joinOverlay.classList.toggle('hidden', joined);
     if (!joined) {
       this.clearKillFeed();
+      this.chatLog.replaceChildren();
+      this.closeChat();
       this.setMobilePanelVisibility(false, false);
       this.setHelpOpen(false);
     }
@@ -373,6 +392,52 @@ export class Hud {
 
   clearKillFeed() {
     this.killFeed.replaceChildren();
+  }
+
+  addChatMessage(name: string, text: string, isLocal: boolean) {
+    const row = document.createElement('div');
+    row.className = isLocal ? 'chat-row local' : 'chat-row';
+
+    const who = document.createElement('span');
+    who.className = 'chat-name';
+    who.textContent = name;
+
+    const body = document.createElement('span');
+    body.className = 'chat-text';
+    body.textContent = text;
+
+    row.append(who, body);
+    this.chatLog.append(row);
+
+    while (this.chatLog.children.length > 6) {
+      this.chatLog.firstElementChild?.remove();
+    }
+
+    window.setTimeout(() => row.remove(), 9000);
+  }
+
+  isChatOpen(): boolean {
+    return this.chatOpen;
+  }
+
+  openChat() {
+    if (!this.joined || this.chatOpen) {
+      return;
+    }
+    this.chatOpen = true;
+    this.chatBar.classList.add('visible');
+    this.chatInput.value = '';
+    this.chatInput.focus();
+  }
+
+  closeChat() {
+    if (!this.chatOpen) {
+      return;
+    }
+    this.chatOpen = false;
+    this.chatBar.classList.remove('visible');
+    this.chatInput.value = '';
+    this.chatInput.blur();
   }
 
   setIntermission(active: boolean, data?: { round: number; timeRemaining: number; placement: number | null }) {

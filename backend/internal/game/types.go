@@ -188,6 +188,13 @@ type Event struct {
 	PlayerRespawned *PlayerRespawnedEvent `json:"player_respawned,omitempty"`
 	MatchStarted    *MatchStartedEvent    `json:"match_started,omitempty"`
 	MatchEnded      *MatchEndedEvent      `json:"match_ended,omitempty"`
+	Chat            *ChatEvent            `json:"chat,omitempty"`
+}
+
+type ChatEvent struct {
+	Player PlayerID `json:"player"`
+	Name   string   `json:"name"`
+	Text   string   `json:"text"`
 }
 
 type StreamMessage struct {

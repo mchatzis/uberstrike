@@ -22,6 +22,7 @@ type runtimeCommand struct {
 	reason   LeaveReason
 	input    PlayerInput
 	fireTime float64
+	text     string
 	streamID uint64
 	stream   chan StreamMessage
 
@@ -38,6 +39,7 @@ const (
 	commandBeginCharge
 	commandReleaseCharge
 	commandCancelCharge
+	commandChat
 	commandSnapshot
 	commandPlayer
 	commandReset
@@ -134,6 +136,11 @@ func (rt *Runtime) ReleaseCharge(ctx context.Context, id PlayerID, estimatedFire
 func (rt *Runtime) CancelCharge(ctx context.Context, id PlayerID) (ShootOutcome, bool) {
 	reply, ok := rt.call(ctx, runtimeCommand{kind: commandCancelCharge, id: id})
 	return reply.shoot, ok && reply.ok
+}
+
+func (rt *Runtime) Chat(ctx context.Context, id PlayerID, text string) bool {
+	reply, ok := rt.call(ctx, runtimeCommand{kind: commandChat, id: id, text: text})
+	return ok && reply.ok
 }
 
 func (rt *Runtime) Snapshot(ctx context.Context) (Snapshot, bool) {
@@ -293,6 +300,8 @@ func (rt *Runtime) handle(room *Room, command runtimeCommand, subscribers map[ui
 	case commandCancelCharge:
 		reply.shoot = room.CancelCharge(command.id)
 		reply.shotID = reply.shoot.ShotID
+	case commandChat:
+		reply.ok = room.Chat(command.id, command.text)
 	case commandSnapshot:
 		reply.snapshot = room.Snapshot()
 	case commandPlayer:

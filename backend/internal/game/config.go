@@ -10,6 +10,8 @@ const (
 	RoundSeconds        = 5 * 60
 	IntermissionSeconds = 8.0
 
+	maxChatTextLength = 120
+
 	MoveSpeed = float32(14)
 	JumpSpeed = float32(36)
 	Gravity   = float32(39.2)
