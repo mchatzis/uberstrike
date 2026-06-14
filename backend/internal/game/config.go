@@ -31,13 +31,21 @@ const (
 	ShotMaxAge  = 3.0
 	ReloadDelay = 2.7
 
-	WeaponRifle  uint8 = 0
-	WeaponLaser  uint8 = 1
-	WeaponClub   uint8 = 2
-	WeaponCannon uint8 = 3
-	WeaponCount        = 4
+	WeaponRifle   uint8 = 0
+	WeaponLaser   uint8 = 1
+	WeaponClub    uint8 = 2
+	WeaponCannon  uint8 = 3
+	WeaponGrenade uint8 = 4
+	WeaponCount         = 5
 
 	LaserRange = float32(600)
+
+	// Grenade launcher: a gravity-arcing splash weapon. Detonates on contact or when
+	// its fuse (GrenadeFuse, the projectile MaxAge) expires, whichever comes first.
+	GrenadeProjectileSpeed = float32(72)
+	GrenadeFuse            = 1.5
+	GrenadeSplashRadius    = float32(9)
+	GrenadeSplashDamage    = 120
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25

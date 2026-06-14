@@ -23,6 +23,11 @@ func (r *Room) advanceShot(shot *Shot, targetTime float64) {
 	if endAge > shot.MaxAge {
 		endTime := shot.FiredAt + shot.MaxAge
 		position := shotPosition(shot, endTime)
+		// Splash weapons fuse-detonate when MaxAge elapses (grenade launcher); others
+		// simply expire harmlessly.
+		if def := weaponDef(shot.Weapon); def.SplashRadius > 0 {
+			r.resolveExplosion(shot.ID, shot.Shooter, def, position, endTime)
+		}
 		r.resolveShot(shot, ShotExpired, 0, position, hitOutcome{}, endTime)
 		return
 	}

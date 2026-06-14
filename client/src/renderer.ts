@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Arena, PlayerId, PlayerSnapshot, Rules, ShotSnapshot, Vec3 } from './protocol';
 import type { PredictionState } from './movement';
+import type { Trajectory } from './trajectory';
 import { aabbCenter, aabbSize, directionFromAngles } from './vector';
 
 interface PlayerVisual {
@@ -13,6 +14,7 @@ interface PlayerVisual {
   laserWeapon: THREE.Group;
   clubWeapon: THREE.Group;
   cannonWeapon: THREE.Group;
+  grenadeWeapon: THREE.Group;
   materials: THREE.Material[];
   mixer: THREE.AnimationMixer | null;
   idleAction: THREE.AnimationAction | null;
@@ -93,6 +95,7 @@ export interface RenderFrame {
   serverNow: number;
   scoped: boolean;
   weapon: number;
+  trajectory: Trajectory | null;
 }
 
 export class GameRenderer {
@@ -117,6 +120,12 @@ export class GameRenderer {
   private readonly laserViewModel: THREE.Group;
   private readonly clubViewModel: THREE.Group;
   private readonly cannonViewModel: THREE.Group;
+  private readonly grenadeViewModel: THREE.Group;
+  private readonly trajectoryGroup = new THREE.Group();
+  private readonly trajectoryLineMaterial: THREE.LineDashedMaterial;
+  private readonly trajectoryLine: THREE.Line;
+  private readonly trajectoryMarkerMaterial: THREE.MeshBasicMaterial;
+  private readonly trajectoryMarker: THREE.Mesh;
   private robotTemplate: RobotTemplate | null = null;
   private arenaFog: Arena['fog'] | null = null;
   private rules: Rules | undefined;
@@ -152,9 +161,39 @@ export class GameRenderer {
     this.laserViewModel = this.createLaserViewModel();
     this.clubViewModel = this.createClubViewModel();
     this.cannonViewModel = this.createCannonViewModel();
-    this.viewModelRoot.add(this.rifleViewModel, this.laserViewModel, this.clubViewModel, this.cannonViewModel);
+    this.grenadeViewModel = this.createGrenadeViewModel();
+    this.viewModelRoot.add(
+      this.rifleViewModel,
+      this.laserViewModel,
+      this.clubViewModel,
+      this.cannonViewModel,
+      this.grenadeViewModel,
+    );
     this.camera.add(this.viewModelRoot);
     this.scene.add(this.camera);
+
+    this.trajectoryLineMaterial = new THREE.LineDashedMaterial({
+      color: 0x6fcf57,
+      transparent: true,
+      opacity: 0.85,
+      dashSize: 0.6,
+      gapSize: 0.4,
+      depthWrite: false,
+    });
+    this.trajectoryLine = new THREE.Line(new THREE.BufferGeometry(), this.trajectoryLineMaterial);
+    this.trajectoryMarkerMaterial = new THREE.MeshBasicMaterial({
+      color: 0x6fcf57,
+      transparent: true,
+      opacity: 0.4,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.trajectoryMarker = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), this.trajectoryMarkerMaterial);
+    this.trajectoryMarker.rotation.x = -Math.PI / 2;
+    this.trajectoryGroup.add(this.trajectoryLine, this.trajectoryMarker);
+    this.trajectoryGroup.visible = false;
+    this.effectsGroup.add(this.trajectoryGroup);
+
     this.loadRobotTemplate();
     window.addEventListener('resize', this.resize);
   }
@@ -253,8 +292,29 @@ export class GameRenderer {
     this.updateViewModel(frame.local, frame.weapon);
     this.updatePlayers(frame.players, frame.localPlayerId);
     this.updateShots(frame.shots, frame.localPlayerId, frame.serverNow);
+    this.updateTrajectory(frame.trajectory, frame.weapon);
     this.updateEffects(frame.serverNow);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateTrajectory(trajectory: Trajectory | null, weapon: number) {
+    if (!trajectory || trajectory.points.length < 2) {
+      this.trajectoryGroup.visible = false;
+      return;
+    }
+    this.trajectoryGroup.visible = true;
+    const color = this.rules?.weapons.find((w) => w.id === weapon)?.color ?? 0x6fcf57;
+    this.trajectoryLineMaterial.color.setHex(color);
+    this.trajectoryMarkerMaterial.color.setHex(color);
+
+    const points = trajectory.points.map((p) => new THREE.Vector3(p.x, p.y, p.z));
+    this.trajectoryLine.geometry.dispose();
+    this.trajectoryLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
+    this.trajectoryLine.computeLineDistances();
+
+    const detonation = trajectory.detonation;
+    this.trajectoryMarker.position.set(detonation.x, detonation.y + 0.05, detonation.z);
+    this.trajectoryMarker.scale.setScalar(Math.max(0.5, trajectory.splashRadius));
   }
 
   addImpact(position: Vec3, kind: 'body' | 'head' | 'world' | 'death') {
@@ -368,6 +428,7 @@ export class GameRenderer {
     this.laserViewModel.visible = alive && view === 'laser';
     this.clubViewModel.visible = alive && view === 'club';
     this.cannonViewModel.visible = alive && view === 'cannon';
+    this.grenadeViewModel.visible = alive && view === 'grenade';
   }
 
   private buildRifleWeapon(): THREE.Group {
@@ -561,25 +622,70 @@ export class GameRenderer {
     return group;
   }
 
+  private buildGrenadeWeapon(): THREE.Group {
+    const group = new THREE.Group();
+    const metal = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.3 });
+    const glow = (color: number, opacity = 0.9) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.16), metal(0x3f5a3a));
+    body.position.set(0, 0, 0.05);
+    group.add(body);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.26, 12), metal(0x4f6a48));
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.01, -0.13);
+    group.add(barrel);
+
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), metal(0x5e7a54));
+    drum.rotation.z = Math.PI / 2;
+    drum.position.set(0, -0.02, 0.04);
+    group.add(drum);
+
+    const grenade = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 0), glow(0x9cf07a, 0.95));
+    grenade.position.set(0, 0.01, -0.27);
+    group.add(grenade);
+
+    return group;
+  }
+
+  private createGrenadeViewModel(): THREE.Group {
+    const group = this.buildGrenadeWeapon();
+    group.position.set(0.2, -0.22, -0.34);
+    group.rotation.set(-0.05, 0.05, 0);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
+  }
+
   private createWorldWeaponRoot(
     anchor: THREE.Object3D,
     modelKind: PlayerVisual['modelKind'],
-  ): { weaponRoot: THREE.Group; rifleWeapon: THREE.Group; laserWeapon: THREE.Group; clubWeapon: THREE.Group; cannonWeapon: THREE.Group } {
+  ): {
+    weaponRoot: THREE.Group;
+    rifleWeapon: THREE.Group;
+    laserWeapon: THREE.Group;
+    clubWeapon: THREE.Group;
+    cannonWeapon: THREE.Group;
+    grenadeWeapon: THREE.Group;
+  } {
     const weaponRoot = new THREE.Group();
     const rifleWeapon = this.buildRifleWeapon();
     const laserWeapon = this.buildLaserWeapon();
     const clubWeapon = this.buildClubWeapon();
     const cannonWeapon = this.buildCannonWeapon();
+    const grenadeWeapon = this.buildGrenadeWeapon();
     const scale = this.computeWorldWeaponScale();
     rifleWeapon.scale.setScalar(scale);
     laserWeapon.scale.setScalar(scale);
     clubWeapon.scale.setScalar(scale);
     cannonWeapon.scale.setScalar(scale);
+    grenadeWeapon.scale.setScalar(scale);
     rifleWeapon.rotation.set(-0.06, 0, 0.02);
     laserWeapon.rotation.set(-0.04, 0, 0);
     clubWeapon.rotation.set(-0.04, 0, 0);
     cannonWeapon.rotation.set(-0.04, 0, 0);
-    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon);
+    grenadeWeapon.rotation.set(-0.04, 0, 0);
+    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon);
     weaponRoot.rotation.y = Math.PI;
     weaponRoot.position.copy(this.worldWeaponOffset(modelKind));
     anchor.add(weaponRoot);
@@ -588,7 +694,7 @@ export class GameRenderer {
         object.castShadow = true;
       }
     });
-    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon };
+    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon };
   }
 
   private computeWorldWeaponScale(): number {
@@ -616,6 +722,7 @@ export class GameRenderer {
     visual.laserWeapon.visible = player.alive && view === 'laser';
     visual.clubWeapon.visible = player.alive && view === 'club';
     visual.cannonWeapon.visible = player.alive && view === 'cannon';
+    visual.grenadeWeapon.visible = player.alive && view === 'grenade';
   }
 
   private updateScopedFog(scoped: boolean) {
@@ -682,6 +789,7 @@ export class GameRenderer {
       laserWeapon: weapons.laserWeapon,
       clubWeapon: weapons.clubWeapon,
       cannonWeapon: weapons.cannonWeapon,
+      grenadeWeapon: weapons.grenadeWeapon,
       materials: this.collectMaterials(model.root),
       mixer: null,
       idleAction: null,

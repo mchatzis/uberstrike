@@ -6,6 +6,7 @@ import type { Arena, GameEvent, JoinedMessage, PlayerId, PlayerInput, PlayerSnap
 import { GameRenderer } from './renderer';
 import { SnapshotStore } from './state';
 import { Hud, MAX_PLAYER_NAME_LENGTH } from './ui';
+import { computeTrajectory } from './trajectory';
 import { clamp, directionFromAngles, lerpVec3 } from './vector';
 import { MobileControls } from './mobile-controls';
 
@@ -483,6 +484,7 @@ function frame() {
     serverNow: serverNow ?? snapshot?.time ?? 0,
     scoped,
     weapon: selectedWeapon,
+    trajectory: currentTrajectory(),
   });
 
   const moving = keys.forward || keys.back || keys.left || keys.right;
@@ -508,6 +510,24 @@ function renderPrediction(): PredictionState | null {
     onGround: prediction.onGround,
     alive: prediction.alive,
   };
+}
+
+// Aim arc for arcing projectile weapons (grenade launcher). The flat-trajectory cannon
+// is excluded since its preview would be a straight line. Mirrors the server's muzzle:
+// player feet + eye height, aimed along the current look angles.
+function currentTrajectory() {
+  if (!joined || !arena || !rules) {
+    return null;
+  }
+  const def = weaponById(selectedWeapon);
+  if (!def || def.kind !== 'projectile' || def.gravity_scale <= 0) {
+    return null;
+  }
+  const local = renderPrediction();
+  if (!local || !local.alive) {
+    return null;
+  }
+  return computeTrajectory(local.position, local.yaw, local.pitch, def, arena, rules);
 }
 
 function weaponCatalog(): WeaponDef[] {

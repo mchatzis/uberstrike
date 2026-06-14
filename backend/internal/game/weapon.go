@@ -84,6 +84,13 @@ var weaponCatalog = []WeaponDef{
 		LaunchImpulse: 75, LaunchConeDeg: 60,
 		Color: 0xff7a2f, Sound: "explosion", ViewModel: "cannon",
 	},
+	{
+		ID: WeaponGrenade, Name: "Grenade Launcher", Kind: KindProjectile, UnlockStreak: 3,
+		Cooldown: 1.8, MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
+		ProjectileSpeed: GrenadeProjectileSpeed, GravityScale: 1, MaxAge: GrenadeFuse,
+		SplashRadius: GrenadeSplashRadius, SplashDamage: GrenadeSplashDamage,
+		Color: 0x6fcf57, Sound: "explosion", ViewModel: "grenade",
+	},
 }
 
 func weaponDef(id uint8) WeaponDef {
