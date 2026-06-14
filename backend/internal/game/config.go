@@ -48,7 +48,7 @@ const (
 	// short-range wall-tap, not a sniper — you switch to it when an enemy is just behind
 	// cover. Its real edge is recon: while held, the client reveals every enemy as an
 	// X-ray silhouette (see renderer xrayActive), so you can scout, then swap to commit.
-	HarpoonRange        = float32(40)
+	HarpoonRange        = float32(70)
 	HarpoonBodyDamage   = 80
 	HarpoonHeadDamage   = 100
 	HarpoonUnlockStreak = 8

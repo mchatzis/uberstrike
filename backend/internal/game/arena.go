@@ -89,6 +89,9 @@ func DefaultArena() Arena {
 			box(Vec3{X: -18, Y: 100, Z: -54}, Vec3{X: 14, Y: 4, Z: 14}),
 			box(Vec3{X: 6, Y: 114, Z: -62}, Vec3{X: 12, Y: 4, Z: 12}),
 			box(Vec3{X: 28, Y: 130, Z: -58}, Vec3{X: 14, Y: 4, Z: 14}),
+			// Isolated sniper perch on the east rim: tall enough to overlook the arena but
+			// too far from the climb routes to reach without shotgun phasing.
+			box(Vec3{X: 78, Y: 107.5, Z: -72}, Vec3{X: 8, Y: 215, Z: 8}),
 		},
 		Spawns: []Vec3{
 			{X: -70, Y: 0, Z: -70},
