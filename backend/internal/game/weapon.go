@@ -81,7 +81,7 @@ var weaponCatalog = []WeaponDef{
 		Color:     0xffd36b, Sound: "shot", ViewModel: "rifle",
 	},
 	{
-		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: 5,
+		ID: WeaponLaser, Name: "Laser", Kind: KindHitscan, UnlockStreak: 4,
 		Cooldown: ReloadDelay, BodyDamage: BodyDamage, HeadDamage: HeadDamage,
 		MoveSpeedMul: 1, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: LaserRange, GravityScale: 0,
@@ -89,7 +89,7 @@ var weaponCatalog = []WeaponDef{
 		Color:     0xb44cff, Sound: "laser", ViewModel: "laser",
 	},
 	{
-		ID: WeaponClub, Name: "Club", Kind: KindMelee, UnlockStreak: 4,
+		ID: WeaponClub, Name: "Club", Kind: KindMelee, UnlockStreak: 1,
 		Cooldown: 1.5, BodyDamage: MaxHealth, HeadDamage: MaxHealth,
 		MoveSpeedMul: 2.5, ScopedMoveMul: 0,
 		GravityMul: 2.4, JumpMul: 1.3,
@@ -98,7 +98,7 @@ var weaponCatalog = []WeaponDef{
 		Color:     0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
 	},
 	{
-		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 3,
+		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 2,
 		Cooldown: 3.0, MoveSpeedMul: 0.85, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: 90, GravityScale: 0, MaxAge: 4,
 		SplashRadius: 10, SplashDamage: 150,
@@ -107,7 +107,7 @@ var weaponCatalog = []WeaponDef{
 		Color:     0xff7a2f, Sound: "explosion", ViewModel: "cannon",
 	},
 	{
-		ID: WeaponGrenade, Name: "Grenade Launcher", Kind: KindProjectile, UnlockStreak: 2,
+		ID: WeaponGrenade, Name: "Grenade Launcher", Kind: KindProjectile, UnlockStreak: 7,
 		Cooldown: 1.8, MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: GrenadeProjectileSpeed, GravityScale: 1, MaxAge: GrenadeFuse,
 		SplashRadius: GrenadeSplashRadius, SplashDamage: GrenadeSplashDamage,
