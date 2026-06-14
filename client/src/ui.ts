@@ -126,6 +126,17 @@ export class Hud {
               <div><dt>Help</dt><dd>H</dd></div>
               <div><dt>Debug stats</dt><dd>I</dd></div>
             </dl>
+            <h3>Weapons</h3>
+            <dl class="help-list weapon-help-list">
+              <div><dt>Rifle</dt><dd>Bullets drop.</dd></div>
+              <div><dt>Club</dt><dd>Go faster. Higher gravity.</dd></div>
+              <div><dt>Cannon</dt><dd>Shoot at ground to launch yourself.</dd></div>
+              <div><dt>Harpoon</dt><dd>Reveals enemies. Pierces walls. Very short range.</dd></div>
+              <div><dt>Laser</dt><dd>No bullet drop.</dd></div>
+              <div><dt>Lance Rifle</dt><dd>Pierces walls. No bullet drop.</dd></div>
+              <div><dt>Shotgun</dt><dd>Walk through obstacles.</dd></div>
+              <div><dt>Grenade Launcher</dt><dd>Curved path.</dd></div>
+            </dl>
             <p class="help-footer">Press H to close</p>
           </div>
         </section>

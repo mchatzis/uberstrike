@@ -690,7 +690,9 @@ select {
 }
 
 .help-card {
-  width: min(360px, calc(100vw - 40px));
+  width: min(480px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow: auto;
   padding: 18px 20px;
   border: 1px solid rgb(220 235 236 / 24%);
   border-radius: 10px;
@@ -703,6 +705,15 @@ select {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+.help-card h3 {
+  margin: 16px 0 9px;
+  color: #dce7e9;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .help-list {
@@ -733,6 +744,11 @@ select {
   font-weight: 700;
   text-align: right;
   white-space: nowrap;
+}
+
+.weapon-help-list dd {
+  max-width: 260px;
+  white-space: normal;
 }
 
 .help-footer {
