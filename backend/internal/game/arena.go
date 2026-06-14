@@ -22,6 +22,7 @@ type Arena struct {
 	Obstacles []AABB    `json:"obstacles"`
 	Spawns    []Vec3    `json:"spawns"`
 	JumpPads  []JumpPad `json:"jump_pads"`
+	Portals   []Portal  `json:"portals"`
 	Fog       Fog       `json:"fog"`
 }
 
@@ -30,6 +31,15 @@ type JumpPad struct {
 	Radius         float32 `json:"radius"`
 	JumpSpeed      float32 `json:"jump_speed"`
 	LaunchVelocity Vec3    `json:"launch_velocity"`
+}
+
+// Portal is a ground trigger that instantly teleports a player who steps within Radius
+// (at roughly the portal's height) to Destination, zeroing their velocity. Rendered as a
+// standing vertical ellipse. Destinations sit on high perches for one-way ascents.
+type Portal struct {
+	Position    Vec3    `json:"position"`
+	Radius      float32 `json:"radius"`
+	Destination Vec3    `json:"destination"`
 }
 
 type Fog struct {
@@ -115,6 +125,16 @@ func DefaultArena() Arena {
 			{Position: Vec3{X: 84, Y: 0, Z: 84}, Radius: 2.15, JumpSpeed: 106, LaunchVelocity: Vec3{X: -48, Y: 106, Z: -48}},
 			{Position: Vec3{X: 24, Y: 0, Z: -12}, Radius: 2.15, JumpSpeed: 118, LaunchVelocity: Vec3{Y: 118}},
 			{Position: Vec3{X: 34, Y: 74, Z: 2}, Radius: 2.15, JumpSpeed: 104, LaunchVelocity: Vec3{Y: 104}},
+		},
+		Portals: []Portal{
+			// Two findable portals tucked at the bases of the central pillar cluster, each
+			// blinking high into the climb spiral for a sudden overwatch.
+			{Position: Vec3{X: 10, Y: 0, Z: 12}, Radius: 2.2, Destination: Vec3{X: 60, Y: 153, Z: 28}},
+			{Position: Vec3{X: -10, Y: 0, Z: -14}, Radius: 2.2, Destination: Vec3{X: -34, Y: 171, Z: 22}},
+			// Secret portal buried in the base of the tall central pillar (the 10x50x10 box
+			// at -3,-7), whose 50-unit height fully hides the ellipse. Only a shotgun phasing
+			// through its wall can reach it; it blinks the finder to the arena summit.
+			{Position: Vec3{X: -3, Y: 0, Z: -7}, Radius: 2.4, Destination: Vec3{X: 40, Y: 208, Z: 18}},
 		},
 		Fog: Fog{
 			Near:    45,

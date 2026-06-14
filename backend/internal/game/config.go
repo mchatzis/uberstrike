@@ -51,7 +51,7 @@ const (
 	HarpoonRange        = float32(70)
 	HarpoonBodyDamage   = 80
 	HarpoonHeadDamage   = 100
-	HarpoonUnlockStreak = 8
+	HarpoonUnlockStreak = 3
 
 	// Grenade launcher: a gravity-arcing splash weapon. Detonates on contact or when
 	// its fuse (GrenadeFuse, the projectile MaxAge) expires, whichever comes first.
@@ -69,7 +69,7 @@ const (
 	ShotgunBodyDamage   = 32
 	ShotgunRange        = float32(110)
 	ShotgunCooldown     = 0.9
-	ShotgunUnlockStreak = 1
+	ShotgunUnlockStreak = 6
 
 	// Lance Rifle: a long-range wall-piercing hitscan sniper. It deliberately does
 	// not grant the harpoon's omniscient X-ray silhouettes; clients only reveal
@@ -77,11 +77,15 @@ const (
 	LanceRange         = float32(900)
 	LanceBodyDamage    = 100
 	LanceHeadDamage    = 150
-	LanceUnlockStreak  = 1
+	LanceUnlockStreak  = 5
 	LanceChargeSeconds = 1.0
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25
+
+	// PortalTriggerY is how close (vertically) a grounded player must be to a portal's
+	// height for it to trigger. Mirrored on the client.
+	PortalTriggerY = float32(0.5)
 )
 
 var AvailableAvatars = []AvatarID{

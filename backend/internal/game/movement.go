@@ -115,11 +115,33 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 	pos, vy, p.OnGround = resolveY(pos, vy*dt, vy, arena, phase)
 	pos = clampToArena(pos, arena)
 	if p.OnGround {
-		pos, vx, vy, vz, p.OnGround = applyJumpPads(pos, vx, vy, vz, arena)
+		if dest, ok := portalDestination(pos, arena); ok {
+			pos = dest
+			vx, vy, vz = 0, 0, 0
+			p.OnGround = false
+		} else {
+			pos, vx, vy, vz, p.OnGround = applyJumpPads(pos, vx, vy, vz, arena)
+		}
 	}
 
 	p.Pos = pos
 	p.Vel = Vec3{X: vx, Y: vy, Z: vz}
+}
+
+// portalDestination reports the teleport target if pos is within a portal's radius at
+// roughly its height. Mirrored exactly in the client prediction step (movement.ts).
+func portalDestination(pos Vec3, arena Arena) (Vec3, bool) {
+	for _, portal := range arena.Portals {
+		if float32(math.Abs(float64(pos.Y-portal.Position.Y))) > PortalTriggerY {
+			continue
+		}
+		dx := pos.X - portal.Position.X
+		dz := pos.Z - portal.Position.Z
+		if dx*dx+dz*dz <= portal.Radius*portal.Radius {
+			return portal.Destination, true
+		}
+	}
+	return Vec3{}, false
 }
 
 func applyJumpPads(pos Vec3, vx, vy, vz float32, arena Arena) (Vec3, float32, float32, float32, bool) {

@@ -453,6 +453,7 @@ func TestSnapshotIncludesScoreSortedStandings(t *testing.T) {
 func TestShotCanKillStationaryBot(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 10, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -594,6 +595,7 @@ func TestShotHitsPlayerBeforeWall(t *testing.T) {
 	arena.Obstacles = []AABB{
 		{Min: Vec3{X: -10, Y: 0, Z: 60}, Max: Vec3{X: 10, Y: 10, Z: 62}},
 	}
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -616,6 +618,7 @@ func TestShotHitsPlayerBeforeWall(t *testing.T) {
 func TestShotResolvedIncludesImpactTiming(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -646,6 +649,7 @@ func TestShotResolvedIncludesImpactTiming(t *testing.T) {
 func TestLeavingPlayerRemovesActiveShots(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 50, Y: 0, Z: 50}, {X: -50, Y: 0, Z: 50}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -699,6 +703,7 @@ func TestShotHitsWallBeforePlayer(t *testing.T) {
 func TestBodyShotDamagesButDoesNotKill(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -731,6 +736,7 @@ func TestBodyShotDamagesButDoesNotKill(t *testing.T) {
 func TestShootUsesLatestInputAim(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -751,6 +757,7 @@ func TestShootUsesLatestInputAim(t *testing.T) {
 func TestSnapshotIncludesActiveShotState(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 50, Y: 0, Z: 50}, {X: -50, Y: 0, Z: 50}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -781,6 +788,7 @@ func TestSnapshotIncludesActiveShotState(t *testing.T) {
 func TestBackdatedShotUsesHistoricalOrigin(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 30, Y: 0, Z: 30}, {X: -30, Y: 0, Z: 30}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -808,6 +816,7 @@ func TestBackdatedShotUsesHistoricalOrigin(t *testing.T) {
 func TestShootSanitizesInvalidFireTime(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 30, Y: 0, Z: 30}, {X: -30, Y: 0, Z: 30}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -827,6 +836,7 @@ func TestShootSanitizesInvalidFireTime(t *testing.T) {
 func TestShootClampsExcessiveRewind(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 30, Y: 0, Z: 30}, {X: -30, Y: 0, Z: 30}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -846,6 +856,7 @@ func TestShootClampsExcessiveRewind(t *testing.T) {
 func TestShootRejectsFutureFireTime(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 30, Y: 0, Z: 30}, {X: -30, Y: 0, Z: 30}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
@@ -942,6 +953,7 @@ func TestRoundResetEmitsMatchEventsAndClearsScores(t *testing.T) {
 func TestRoundResetAssignsDistinctSpawnPositions(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
+	arena.Portals = nil
 	arena.Spawns = []Vec3{
 		{X: -20, Y: 0, Z: 0},
 		{X: 0, Y: 0, Z: 0},

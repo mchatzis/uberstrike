@@ -361,6 +361,38 @@ export class GameRenderer {
       });
     });
 
+    // Portals: a standing vertical ellipse (tall ring + a glowing membrane) at each
+    // ground trigger. The default torus lies in the XY plane, so it already stands
+    // upright facing Z; scaling Y stretches it into a doorway-shaped ellipse.
+    arena.portals?.forEach((portal) => {
+      const PORTAL_COLOR = 0xc36bff;
+      const radius = portal.radius;
+      const verticalScale = 1.6;
+      const centerY = portal.position.y + radius * verticalScale + 0.1;
+
+      const frame = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, 0.2, 10, 48),
+        new THREE.MeshBasicMaterial({ color: PORTAL_COLOR, transparent: true, opacity: 0.9 }),
+      );
+      frame.scale.set(1, verticalScale, 1);
+      frame.position.set(portal.position.x, centerY, portal.position.z);
+      this.arenaGroup.add(frame);
+
+      const membrane = new THREE.Mesh(
+        new THREE.CircleGeometry(radius, 40),
+        new THREE.MeshBasicMaterial({
+          color: PORTAL_COLOR,
+          transparent: true,
+          opacity: 0.28,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      membrane.scale.set(1, verticalScale, 1);
+      membrane.position.set(portal.position.x, centerY, portal.position.z);
+      this.arenaGroup.add(membrane);
+    });
   }
 
   update(frame: RenderFrame) {

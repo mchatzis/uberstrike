@@ -162,12 +162,21 @@ export const stepPrediction = (
   vy = yResult.vy;
   onGround = yResult.onGround;
   if (onGround) {
-    const jumpPadResult = applyJumpPads(position, vx, vy, vz, arena);
-    position = jumpPadResult.position;
-    vx = jumpPadResult.vx;
-    vy = jumpPadResult.vy;
-    vz = jumpPadResult.vz;
-    onGround = jumpPadResult.onGround;
+    const portalDest = portalDestination(position, arena);
+    if (portalDest) {
+      position = cloneVec3(portalDest);
+      vx = 0;
+      vy = 0;
+      vz = 0;
+      onGround = false;
+    } else {
+      const jumpPadResult = applyJumpPads(position, vx, vy, vz, arena);
+      position = jumpPadResult.position;
+      vx = jumpPadResult.vx;
+      vy = jumpPadResult.vy;
+      vz = jumpPadResult.vz;
+      onGround = jumpPadResult.onGround;
+    }
   }
 
   return {
@@ -262,6 +271,26 @@ const clampToArena = (position: Vec3, arena: Arena, rules: Rules): Vec3 => ({
   y: clamp(position.y, arena.bounds.min.y, arena.bounds.max.y - rules.player_height),
   z: clamp(position.z, arena.bounds.min.z + rules.player_half_depth, arena.bounds.max.z - rules.player_half_depth),
 });
+
+// Mirror of the server's PortalTriggerY (movement.go / config.go) — keep in sync.
+const PORTAL_TRIGGER_Y = 0.5;
+
+// Mirror of the server's portalDestination: a grounded player within a portal's radius
+// (at roughly its height) teleports to its destination. Must match exactly so prediction
+// agrees with authority and avoids rubber-banding.
+const portalDestination = (position: Vec3, arena: Arena): Vec3 | null => {
+  for (const portal of arena.portals ?? []) {
+    if (Math.abs(position.y - portal.position.y) > PORTAL_TRIGGER_Y) {
+      continue;
+    }
+    const dx = position.x - portal.position.x;
+    const dz = position.z - portal.position.z;
+    if (dx * dx + dz * dz <= portal.radius * portal.radius) {
+      return portal.destination;
+    }
+  }
+  return null;
+};
 
 const applyJumpPads = (position: Vec3, vx: number, vy: number, vz: number, arena: Arena) => {
   for (const pad of arena.jump_pads ?? []) {

@@ -21,11 +21,18 @@ export interface JumpPad {
   launch_velocity?: Vec3;
 }
 
+export interface Portal {
+  position: Vec3;
+  radius: number;
+  destination: Vec3;
+}
+
 export interface Arena {
   bounds: Aabb;
   obstacles: Aabb[];
   spawns: Vec3[];
   jump_pads?: JumpPad[];
+  portals?: Portal[];
   fog: {
     near: number;
     far: number;
