@@ -6,9 +6,9 @@ const (
 	TickRate     = 60
 	SnapshotRate = 60
 
-	MaxPlayers           = 10
-	RoundSeconds         = 5 * 60
-	IntermissionSeconds  = 8.0
+	MaxPlayers          = 10
+	RoundSeconds        = 5 * 60
+	IntermissionSeconds = 8.0
 
 	MoveSpeed = float32(14)
 	JumpSpeed = float32(36)
@@ -38,7 +38,8 @@ const (
 	WeaponCannon  uint8 = 3
 	WeaponGrenade uint8 = 4
 	WeaponHarpoon uint8 = 5
-	WeaponCount         = 6
+	WeaponShotgun uint8 = 6
+	WeaponCount         = 7
 
 	LaserRange = float32(600)
 
@@ -57,6 +58,17 @@ const (
 	GrenadeFuse            = 1.5
 	GrenadeSplashRadius    = float32(9)
 	GrenadeSplashDamage    = 120
+
+	// Shotgun: a hitscan blast of ShotgunPellets pellets spread across a cone of
+	// ShotgunSpreadDeg (half-angle). Per-pellet damage is small; landing the whole
+	// pattern point-blank is lethal, but the cone makes it useless at range. Headshots
+	// are irrelevant — every pellet deals body damage regardless of where it lands.
+	ShotgunPellets      = 9
+	ShotgunSpreadDeg    = float32(6)
+	ShotgunBodyDamage   = 32
+	ShotgunRange        = float32(110)
+	ShotgunCooldown     = 0.9
+	ShotgunUnlockStreak = 1
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25

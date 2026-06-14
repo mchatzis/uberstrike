@@ -41,7 +41,13 @@ type WeaponDef struct {
 	SplashRadius float32 `json:"splash_radius"` // 0 = none
 	SplashDamage int     `json:"splash_damage"`
 
-	PenetratesWalls bool `json:"penetrates_walls"` // shot ignores obstacles (harpoon)
+	PenetratesWalls bool `json:"penetrates_walls"` // shot ignores obstacles, not arena bounds (harpoon)
+	PhaseObstacles  bool `json:"phase_obstacles"`  // holder walks through obstacles; arena bounds still solid (shotgun)
+
+	// PelletCount > 1 marks a multi-pellet hitscan (shotgun): one trigger fires this many
+	// rays in a cone of SpreadDeg (half-angle, degrees), each dealing Body/HeadDamage.
+	PelletCount int     `json:"pellet_count"`
+	SpreadDeg   float32 `json:"spread_deg"`
 
 	// ScopeMode drives the client aim-down-sights visual: "sniper" = zoom + sniper
 	// overlay, "zoom" = camera zoom only (no overlay), "none"/"" = no scoping at all.
@@ -111,6 +117,19 @@ var weaponCatalog = []WeaponDef{
 		Range: HarpoonRange, GravityScale: 0, PenetratesWalls: true,
 		ScopeMode: "sniper",
 		Color:     0x29d4c4, Sound: "harpoon", ViewModel: "harpoon",
+	},
+	{
+		ID: WeaponShotgun, Name: "Shotgun", Kind: KindHitscan, UnlockStreak: ShotgunUnlockStreak,
+		Cooldown: ShotgunCooldown, BodyDamage: ShotgunBodyDamage, HeadDamage: ShotgunBodyDamage,
+		MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
+		Range: ShotgunRange, GravityScale: 0,
+		PhaseObstacles: true,
+		PelletCount:    ShotgunPellets, SpreadDeg: ShotgunSpreadDeg,
+		// ProjectileSpeed is unused by hitscan resolution; it only encodes the aim
+		// direction in the shot_fired event for the client's muzzle-spread visual.
+		ProjectileSpeed: 300,
+		ScopeMode:       "none",
+		Color:           0xf2b14c, Sound: "shotgun", ViewModel: "shotgun",
 	},
 }
 

@@ -148,14 +148,16 @@ export const stepPrediction = (
   const dz = vz * dt;
   const dy = vy * dt;
 
+  const phase = weapon?.phase_obstacles ?? false;
+
   position.x += dx;
-  position = resolveX(position, dx, arena, rules);
+  position = resolveX(position, dx, arena, rules, phase);
 
   position.z += dz;
-  position = resolveZ(position, dz, arena, rules);
+  position = resolveZ(position, dz, arena, rules, phase);
 
   position.y += dy;
-  const yResult = resolveY(position, dy, vy, arena, rules);
+  const yResult = resolveY(position, dy, vy, arena, rules, phase);
   position = clampToArena(yResult.position, arena, rules);
   vy = yResult.vy;
   onGround = yResult.onGround;
@@ -204,7 +206,10 @@ const collidingObstacle = (position: Vec3, arena: Arena, rules: Rules) => {
   return arena.obstacles.find((obstacle) => intersects(playerBox, obstacle));
 };
 
-const resolveX = (position: Vec3, dx: number, arena: Arena, rules: Rules): Vec3 => {
+const resolveX = (position: Vec3, dx: number, arena: Arena, rules: Rules, phase: boolean): Vec3 => {
+  if (phase) {
+    return position;
+  }
   const obstacle = collidingObstacle(position, arena, rules);
   if (!obstacle) {
     return position;
@@ -217,7 +222,10 @@ const resolveX = (position: Vec3, dx: number, arena: Arena, rules: Rules): Vec3 
   return position;
 };
 
-const resolveZ = (position: Vec3, dz: number, arena: Arena, rules: Rules): Vec3 => {
+const resolveZ = (position: Vec3, dz: number, arena: Arena, rules: Rules, phase: boolean): Vec3 => {
+  if (phase) {
+    return position;
+  }
   const obstacle = collidingObstacle(position, arena, rules);
   if (!obstacle) {
     return position;
@@ -230,15 +238,17 @@ const resolveZ = (position: Vec3, dz: number, arena: Arena, rules: Rules): Vec3 
   return position;
 };
 
-const resolveY = (position: Vec3, dy: number, vy: number, arena: Arena, rules: Rules) => {
-  const obstacle = collidingObstacle(position, arena, rules);
-  if (obstacle) {
-    if (dy > 0) {
-      position.y = obstacle.min.y - rules.player_height;
-      return { position, vy: 0, onGround: false };
+const resolveY = (position: Vec3, dy: number, vy: number, arena: Arena, rules: Rules, phase: boolean) => {
+  if (!phase) {
+    const obstacle = collidingObstacle(position, arena, rules);
+    if (obstacle) {
+      if (dy > 0) {
+        position.y = obstacle.min.y - rules.player_height;
+        return { position, vy: 0, onGround: false };
+      }
+      position.y = obstacle.max.y;
+      return { position, vy: 0, onGround: true };
     }
-    position.y = obstacle.max.y;
-    return { position, vy: 0, onGround: true };
   }
   if (position.y <= arena.bounds.min.y) {
     position.y = arena.bounds.min.y;

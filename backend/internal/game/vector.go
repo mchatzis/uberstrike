@@ -36,6 +36,14 @@ func Dot(a, b Vec3) float32 {
 	return a.X*b.X + a.Y*b.Y + a.Z*b.Z
 }
 
+func Cross(a, b Vec3) Vec3 {
+	return Vec3{
+		X: a.Y*b.Z - a.Z*b.Y,
+		Y: a.Z*b.X - a.X*b.Z,
+		Z: a.X*b.Y - a.Y*b.X,
+	}
+}
+
 func DistanceSquared(a, b Vec3) float32 {
 	d := a.Sub(b)
 	return Dot(d, d)

@@ -16,6 +16,7 @@ interface PlayerVisual {
   cannonWeapon: THREE.Group;
   grenadeWeapon: THREE.Group;
   harpoonWeapon: THREE.Group;
+  shotgunWeapon: THREE.Group;
   xraySilhouette: THREE.Group;
   materials: THREE.Material[];
   mixer: THREE.AnimationMixer | null;
@@ -186,6 +187,7 @@ export class GameRenderer {
   private readonly cannonViewModel: THREE.Group;
   private readonly grenadeViewModel: THREE.Group;
   private readonly harpoonViewModel: THREE.Group;
+  private readonly shotgunViewModel: THREE.Group;
   private readonly trajectoryGroup = new THREE.Group();
   private readonly trajectoryArcMaterial: THREE.MeshBasicMaterial;
   private readonly trajectoryArc: THREE.Mesh;
@@ -232,6 +234,7 @@ export class GameRenderer {
     this.cannonViewModel = this.createCannonViewModel();
     this.grenadeViewModel = this.createGrenadeViewModel();
     this.harpoonViewModel = this.createHarpoonViewModel();
+    this.shotgunViewModel = this.createShotgunViewModel();
     this.viewModelRoot.add(
       this.rifleViewModel,
       this.laserViewModel,
@@ -239,6 +242,7 @@ export class GameRenderer {
       this.cannonViewModel,
       this.grenadeViewModel,
       this.harpoonViewModel,
+      this.shotgunViewModel,
     );
     this.camera.add(this.viewModelRoot);
     this.scene.add(this.camera);
@@ -494,6 +498,7 @@ export class GameRenderer {
       cannonWeapon: weapons.cannonWeapon,
       grenadeWeapon: weapons.grenadeWeapon,
       harpoonWeapon: weapons.harpoonWeapon,
+      shotgunWeapon: weapons.shotgunWeapon,
       xraySilhouette,
       materials: this.collectMaterials(model.root),
       mixer: null,
@@ -759,6 +764,7 @@ export class GameRenderer {
     this.cannonViewModel.visible = alive && view === 'cannon';
     this.grenadeViewModel.visible = alive && view === 'grenade';
     this.harpoonViewModel.visible = alive && view === 'harpoon';
+    this.shotgunViewModel.visible = alive && view === 'shotgun';
   }
 
   private buildRifleWeapon(): THREE.Group {
@@ -1040,6 +1046,77 @@ export class GameRenderer {
     return group;
   }
 
+  private buildShotgunWeapon(): THREE.Group {
+    const group = new THREE.Group();
+    const metal = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.4 });
+    const wood = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.66, metalness: 0.05 });
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.16), wood(0x7a4a2c));
+    stock.position.set(0, -0.02, 0.12);
+    group.add(stock);
+
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.14), metal(0x4a4f55));
+    receiver.position.set(0, 0, -0.02);
+    group.add(receiver);
+
+    // Side-by-side double barrels.
+    [-0.03, 0.03].forEach((x) => {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 10), metal(0x6a7078));
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(x, 0.015, -0.22);
+      group.add(barrel);
+    });
+
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.04), metal(0x2f3338));
+    muzzle.position.set(0, 0.015, -0.39);
+    group.add(muzzle);
+
+    return group;
+  }
+
+  private createShotgunViewModel(): THREE.Group {
+    const group = this.buildShotgunWeapon();
+    group.position.set(0.2, -0.22, -0.34);
+    group.rotation.set(-0.05, 0.05, 0);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
+  }
+
+  // A quick cone of muzzle tracers for the shotgun blast. Purely cosmetic — the actual
+  // hits arrive as per-target shot_resolved events (impact sparks + damage).
+  addShotgunBlast(origin: Vec3, velocity: Vec3, local: boolean, pelletCount: number, spreadDeg: number, color: number) {
+    const dir = new THREE.Vector3(velocity.x, velocity.y, velocity.z);
+    if (dir.lengthSq() < 1e-6) {
+      dir.set(0, 0, 1);
+    }
+    dir.normalize();
+    let right = new THREE.Vector3(0, 1, 0).cross(dir);
+    if (right.lengthSq() < 1e-4) {
+      right = new THREE.Vector3(1, 0, 0).cross(dir);
+    }
+    right.normalize();
+    const up = dir.clone().cross(right).normalize();
+    const spread = (spreadDeg * Math.PI) / 180;
+    const start = new THREE.Vector3(origin.x, origin.y, origin.z);
+    const length = local ? 13 : 8;
+
+    for (let i = 0; i < pelletCount; i += 1) {
+      const radius = spread * Math.sqrt((i + 0.5) / pelletCount);
+      const theta = i * 2.399963;
+      const pellet = dir
+        .clone()
+        .addScaledVector(right, radius * Math.cos(theta))
+        .addScaledVector(up, radius * Math.sin(theta))
+        .normalize();
+      const end = start.clone().addScaledVector(pellet, length);
+      const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
+      const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: local ? 0.85 : 0.5 });
+      const line = new THREE.Line(geometry, material);
+      this.effectsGroup.add(line);
+      this.flashes.push({ line, material, bornAt: performance.now() / 1000, duration: 0.14 });
+    }
+  }
+
   private buildXraySilhouette(): THREE.Group {
     const group = new THREE.Group();
     const height = this.rules?.player_height ?? 4.5;
@@ -1077,6 +1154,7 @@ export class GameRenderer {
     cannonWeapon: THREE.Group;
     grenadeWeapon: THREE.Group;
     harpoonWeapon: THREE.Group;
+    shotgunWeapon: THREE.Group;
   } {
     const weaponRoot = new THREE.Group();
     const rifleWeapon = this.buildRifleWeapon();
@@ -1085,6 +1163,7 @@ export class GameRenderer {
     const cannonWeapon = this.buildCannonWeapon();
     const grenadeWeapon = this.buildGrenadeWeapon();
     const harpoonWeapon = this.buildHarpoonWeapon();
+    const shotgunWeapon = this.buildShotgunWeapon();
     const scale = this.computeWorldWeaponScale();
     rifleWeapon.scale.setScalar(scale);
     laserWeapon.scale.setScalar(scale);
@@ -1092,13 +1171,15 @@ export class GameRenderer {
     cannonWeapon.scale.setScalar(scale);
     grenadeWeapon.scale.setScalar(scale);
     harpoonWeapon.scale.setScalar(scale);
+    shotgunWeapon.scale.setScalar(scale);
     rifleWeapon.rotation.set(-0.06, 0, 0.02);
     laserWeapon.rotation.set(-0.04, 0, 0);
     clubWeapon.rotation.set(-0.04, 0, 0);
     cannonWeapon.rotation.set(-0.04, 0, 0);
     grenadeWeapon.rotation.set(-0.04, 0, 0);
     harpoonWeapon.rotation.set(-0.04, 0, 0);
-    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon);
+    shotgunWeapon.rotation.set(-0.04, 0, 0);
+    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon, shotgunWeapon);
     weaponRoot.rotation.y = Math.PI;
     weaponRoot.position.copy(this.worldWeaponOffset(modelKind));
     anchor.add(weaponRoot);
@@ -1107,7 +1188,7 @@ export class GameRenderer {
         object.castShadow = true;
       }
     });
-    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon };
+    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon, shotgunWeapon };
   }
 
   private computeWorldWeaponScale(): number {
@@ -1137,6 +1218,7 @@ export class GameRenderer {
     visual.cannonWeapon.visible = player.alive && view === 'cannon';
     visual.grenadeWeapon.visible = player.alive && view === 'grenade';
     visual.harpoonWeapon.visible = player.alive && view === 'harpoon';
+    visual.shotgunWeapon.visible = player.alive && view === 'shotgun';
   }
 
   private updateScopedFog(scoped: boolean) {
@@ -1209,6 +1291,7 @@ export class GameRenderer {
       cannonWeapon: weapons.cannonWeapon,
       grenadeWeapon: weapons.grenadeWeapon,
       harpoonWeapon: weapons.harpoonWeapon,
+      shotgunWeapon: weapons.shotgunWeapon,
       xraySilhouette,
       materials: this.collectMaterials(model.root),
       mixer: null,

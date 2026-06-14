@@ -181,6 +181,88 @@ func (r *Room) applyHit(shotID ShotID, shooterID, targetID PlayerID, weapon uint
 	return r.dealDamage(shotID, shooterID, targetID, damage, result, position)
 }
 
+// resolveShotgun fires PelletCount hitscan pellets in a cone around the aim direction.
+// Damage is aggregated per target so a blast lands as a single hit — and a single score
+// award — per enemy, counting a headshot if any pellet struck the head. Misses fall back
+// to one world resolution so the shooter still gets feedback.
+func (r *Room) resolveShotgun(shot *Shot, origin, direction Vec3, fireTime float64) {
+	def := weaponDef(shot.Weapon)
+	right, up := perpendicularBasis(direction)
+	spread := float64(def.SpreadDeg) * math.Pi / 180
+
+	type pelletHit struct {
+		damage int
+		sumPos Vec3
+		count  int
+	}
+	hits := make(map[PlayerID]*pelletHit)
+
+	for i := 0; i < def.PelletCount; i++ {
+		dir := pelletDirection(direction, right, up, i, def.PelletCount, spread)
+		end := origin.Add(dir.Mul(def.Range))
+		hit, ok := r.nearestShotHit(shot, origin, end, fireTime)
+		if !ok || hit.target == 0 {
+			continue
+		}
+		pos := pointAlongSegment(origin, end, hit.fraction)
+		agg := hits[hit.target]
+		if agg == nil {
+			agg = &pelletHit{}
+			hits[hit.target] = agg
+		}
+		// Headshots are irrelevant to the shotgun: every pellet deals body damage and the
+		// hit resolves as a body hit, so there is no headshot bonus, sound, or scoring.
+		agg.damage += def.BodyDamage
+		agg.sumPos = agg.sumPos.Add(pos)
+		agg.count++
+	}
+
+	if len(hits) == 0 {
+		// No pellet hit a player: report the impact along the center axis so the spark
+		// lands at the crosshair rather than at a peripheral pellet.
+		end := origin.Add(direction.Mul(def.Range))
+		pos := end
+		if hit, ok := r.nearestShotHit(shot, origin, end, fireTime); ok {
+			pos = pointAlongSegment(origin, end, hit.fraction)
+		}
+		r.resolveShot(shot, ShotHitWorld, 0, pos, hitOutcome{}, fireTime)
+		return
+	}
+
+	for target, agg := range hits {
+		// Report the impact at the centroid of this target's pellet hits so the spark
+		// lands at the pattern's center rather than at an arbitrary peripheral pellet.
+		pos := agg.sumPos.Mul(1 / float32(agg.count))
+		outcome := r.dealDamage(shot.ID, shot.Shooter, target, agg.damage, ShotHitBody, pos)
+		r.resolveShot(shot, ShotHitBody, target, pos, outcome, fireTime)
+	}
+}
+
+// perpendicularBasis returns two unit vectors orthogonal to dir (and each other),
+// used to offset pellet directions within the spread cone.
+func perpendicularBasis(dir Vec3) (right, up Vec3) {
+	right = Cross(Vec3{Y: 1}, dir)
+	if right.Len() < 1e-4 {
+		right = Cross(Vec3{X: 1}, dir)
+	}
+	right = right.Normalize()
+	up = Cross(dir, right).Normalize()
+	return right, up
+}
+
+// pelletDirection offsets the aim by a golden-angle point inside the spread cone, giving
+// an even, deterministic pattern across the disc with no RNG.
+func pelletDirection(dir, right, up Vec3, i, count int, spread float64) Vec3 {
+	if count <= 1 {
+		return dir
+	}
+	radius := spread * math.Sqrt((float64(i)+0.5)/float64(count))
+	theta := float64(i) * 2.399963 // golden angle
+	ox := float32(radius * math.Cos(theta))
+	oy := float32(radius * math.Sin(theta))
+	return dir.Add(right.Mul(ox)).Add(up.Mul(oy)).Normalize()
+}
+
 // resolveExplosion damages every OTHER player within the weapon's splash radius,
 // scaled by linear distance falloff, sampled at the impact time for fair lag-comp.
 // The shooter is excluded (no self-damage). Knockback is intentionally not applied.

@@ -84,6 +84,9 @@ export interface WeaponDef {
   splash_radius: number;
   splash_damage: number;
   penetrates_walls: boolean;
+  phase_obstacles: boolean;
+  pellet_count: number;
+  spread_deg: number;
   scope_mode: string;
   scoped_range_mul: number;
   launch_impulse: number;

@@ -102,15 +102,17 @@ func stepPlayer(p *Player, arena Arena, dt float32) {
 		p.OnGround = false
 	}
 
+	phase := weapon.PhaseObstacles
+
 	pos := p.Pos
 	pos.X += vx * dt
-	pos = resolveX(pos, vx*dt, arena)
+	pos = resolveX(pos, vx*dt, arena, phase)
 
 	pos.Z += vz * dt
-	pos = resolveZ(pos, vz*dt, arena)
+	pos = resolveZ(pos, vz*dt, arena, phase)
 
 	pos.Y += vy * dt
-	pos, vy, p.OnGround = resolveY(pos, vy*dt, vy, arena)
+	pos, vy, p.OnGround = resolveY(pos, vy*dt, vy, arena, phase)
 	pos = clampToArena(pos, arena)
 	if p.OnGround {
 		pos, vx, vy, vz, p.OnGround = applyJumpPads(pos, vx, vy, vz, arena)
@@ -138,7 +140,10 @@ func applyJumpPads(pos Vec3, vx, vy, vz float32, arena Arena) (Vec3, float32, fl
 	return pos, vx, vy, vz, true
 }
 
-func resolveX(pos Vec3, dx float32, arena Arena) Vec3 {
+func resolveX(pos Vec3, dx float32, arena Arena, phase bool) Vec3 {
+	if phase {
+		return pos
+	}
 	box, ok := arena.collidesPlayer(pos)
 	if !ok {
 		return pos
@@ -151,7 +156,10 @@ func resolveX(pos Vec3, dx float32, arena Arena) Vec3 {
 	return pos
 }
 
-func resolveZ(pos Vec3, dz float32, arena Arena) Vec3 {
+func resolveZ(pos Vec3, dz float32, arena Arena, phase bool) Vec3 {
+	if phase {
+		return pos
+	}
 	box, ok := arena.collidesPlayer(pos)
 	if !ok {
 		return pos
@@ -164,15 +172,16 @@ func resolveZ(pos Vec3, dz float32, arena Arena) Vec3 {
 	return pos
 }
 
-func resolveY(pos Vec3, dy, vy float32, arena Arena) (Vec3, float32, bool) {
-	box, ok := arena.collidesPlayer(pos)
-	if ok {
-		if dy > 0 {
-			pos.Y = box.Min.Y - PlayerHeight
-			return pos, 0, false
+func resolveY(pos Vec3, dy, vy float32, arena Arena, phase bool) (Vec3, float32, bool) {
+	if !phase {
+		if box, ok := arena.collidesPlayer(pos); ok {
+			if dy > 0 {
+				pos.Y = box.Min.Y - PlayerHeight
+				return pos, 0, false
+			}
+			pos.Y = box.Max.Y
+			return pos, 0, true
 		}
-		pos.Y = box.Max.Y
-		return pos, 0, true
 	}
 	if pos.Y <= arena.Bounds.Min.Y {
 		pos.Y = arena.Bounds.Min.Y

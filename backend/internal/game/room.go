@@ -229,7 +229,11 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 	})
 
 	if def.Kind == KindHitscan || def.Kind == KindMelee {
-		r.resolveHitscan(shot, origin, direction, fireTime)
+		if def.PelletCount > 1 {
+			r.resolveShotgun(shot, origin, direction, fireTime)
+		} else {
+			r.resolveHitscan(shot, origin, direction, fireTime)
+		}
 		return ShootOutcome{ShotID: shotID, Accepted: true}
 	}
 

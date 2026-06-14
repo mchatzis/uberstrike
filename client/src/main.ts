@@ -310,7 +310,16 @@ function handleEvents(events: GameEvent[]) {
         if (event.shot_fired) {
           const fired = event.shot_fired;
           const def = weaponById(fired.weapon);
-          if (def?.kind === 'hitscan') {
+          if (def && def.pellet_count > 1) {
+            renderer.addShotgunBlast(
+              fired.origin,
+              fired.velocity,
+              fired.shooter === localPlayerId,
+              def.pellet_count,
+              def.spread_deg,
+              def.color,
+            );
+          } else if (def?.kind === 'hitscan') {
             pendingShots.set(fired.shot_id, { origin: fired.origin, weapon: fired.weapon });
           } else if (def?.kind !== 'melee') {
             renderer.addShotFlash(fired.origin, fired.velocity, fired.shooter === localPlayerId);
