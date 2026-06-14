@@ -13,6 +13,7 @@ type hitOutcome struct {
 	targetHealth int
 	killed       bool
 	scoreAwarded int
+	playersHit   int
 }
 
 func (r *Room) advanceShot(shot *Shot, targetTime float64) {
@@ -25,10 +26,11 @@ func (r *Room) advanceShot(shot *Shot, targetTime float64) {
 		position := shotPosition(shot, endTime)
 		// Splash weapons fuse-detonate when MaxAge elapses (grenade launcher); others
 		// simply expire harmlessly.
+		outcome := hitOutcome{}
 		if def := weaponDef(shot.Weapon); def.SplashRadius > 0 {
-			r.resolveExplosion(shot.ID, shot.Shooter, def, position, endTime)
+			outcome = r.resolveExplosion(shot.ID, shot.Shooter, def, position, endTime)
 		}
-		r.resolveShot(shot, ShotExpired, 0, position, hitOutcome{}, endTime)
+		r.resolveShot(shot, ShotExpired, 0, position, outcome, endTime)
 		return
 	}
 	if targetTime <= shot.LastTime {
@@ -50,7 +52,7 @@ func (r *Room) advanceShot(shot *Shot, targetTime float64) {
 			def := weaponDef(shot.Weapon)
 			outcome := hitOutcome{}
 			if def.SplashRadius > 0 {
-				r.resolveExplosion(shot.ID, shot.Shooter, def, position, impactTime)
+				outcome = r.resolveExplosion(shot.ID, shot.Shooter, def, position, impactTime)
 			} else if hit.target != 0 {
 				outcome = r.applyHit(shot.ID, shot.Shooter, hit.target, shot.Weapon, hit.result, position)
 			}
@@ -266,9 +268,10 @@ func pelletDirection(dir, right, up Vec3, i, count int, spread float64) Vec3 {
 // resolveExplosion damages every OTHER player within the weapon's splash radius,
 // scaled by linear distance falloff, sampled at the impact time for fair lag-comp.
 // The shooter is excluded (no self-damage). Knockback is intentionally not applied.
-func (r *Room) resolveExplosion(shotID ShotID, shooterID PlayerID, def WeaponDef, center Vec3, impactTime float64) {
+func (r *Room) resolveExplosion(shotID ShotID, shooterID PlayerID, def WeaponDef, center Vec3, impactTime float64) hitOutcome {
+	aggregate := hitOutcome{}
 	if def.SplashRadius <= 0 {
-		return
+		return aggregate
 	}
 	for id, player := range r.players {
 		if id == shooterID || !player.Alive {
@@ -297,8 +300,13 @@ func (r *Room) resolveExplosion(shotID ShotID, shooterID PlayerID, def WeaponDef
 		if damage <= 0 {
 			continue
 		}
-		r.dealDamage(shotID, shooterID, id, damage, ShotHitBody, body)
+		outcome := r.dealDamage(shotID, shooterID, id, damage, ShotHitBody, body)
+		aggregate.damage += outcome.damage
+		aggregate.scoreAwarded += outcome.scoreAwarded
+		aggregate.killed = aggregate.killed || outcome.killed
+		aggregate.playersHit++
 	}
+	return aggregate
 }
 
 // dealDamage applies an explicit damage amount to a target and handles death,
@@ -383,6 +391,7 @@ func (r *Room) resolveShot(shot *Shot, result ShotResult, target PlayerID, posit
 			TargetHealth: outcome.targetHealth,
 			Killed:       outcome.killed,
 			ScoreAwarded: outcome.scoreAwarded,
+			PlayersHit:   outcome.playersHit,
 		},
 	})
 }

@@ -317,6 +317,7 @@ type ShotResolvedEvent struct {
 	TargetHealth  int              `json:"target_health"`
 	Killed        bool             `json:"killed"`
 	ScoreAwarded  int              `json:"score_awarded"`
+	PlayersHit    int              `json:"players_hit,omitempty"`
 	RejectReason  ShotRejectReason `json:"reject_reason,omitempty"`
 	ReloadReadyAt float64          `json:"reload_ready_at,omitempty"`
 }

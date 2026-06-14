@@ -198,6 +198,7 @@ export interface ShotResolvedEvent {
   target_health: number;
   killed: boolean;
   score_awarded: number;
+  players_hit?: number;
   reject_reason?: string;
   reload_ready_at?: number;
 }

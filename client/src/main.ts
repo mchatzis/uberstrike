@@ -470,7 +470,15 @@ function handleShotResolved(event: GameEvent) {
     hud.message(`Hit for ${resolved.damage}`, 'bad');
   }
 
-  if (resolved.shooter === localPlayerId && resolved.damage > 0 && !resolved.killed) {
+  // Splash weapons (cannon, grenade) resolve against the world with no single target,
+  // so confirm the hit to the shooter when the blast caught one or more players.
+  const splashHits = resolved.players_hit ?? 0;
+  if (resolved.shooter === localPlayerId && splashHits > 0) {
+    audio.play('impact');
+    if (!resolved.killed) {
+      hud.message(splashHits > 1 ? `Splash hit ${splashHits} players` : `Splash hit for ${resolved.damage}`, 'good');
+    }
+  } else if (resolved.shooter === localPlayerId && resolved.damage > 0 && !resolved.killed) {
     hud.message(`${resolved.damage} damage to ${nameFor(resolved.target)}`, 'good');
   }
 }
