@@ -27,6 +27,8 @@ export interface MobileControlElements {
   cancelScopeButton: HTMLButtonElement;
   fullscreenButton: HTMLButtonElement;
   onCancelScope?: () => void;
+  onShootStart?: () => void;
+  onShootEnd?: () => void;
 }
 
 interface Direction2 {
@@ -42,7 +44,6 @@ export class MobileControls {
   private aimDirection: Direction2 = { x: 0, y: 0 };
   private aiming = false;
   private jumpPressed = false;
-  private pendingShoot = false;
   private initialized = false;
   private readonly elements: MobileControlElements;
 
@@ -110,21 +111,12 @@ export class MobileControls {
     aim.pitch = Math.max(-Math.PI * 0.49, Math.min(Math.PI * 0.49, aim.pitch));
   }
 
-  consumeShoot(): boolean {
-    if (!this.pendingShoot) {
-      return false;
-    }
-    this.pendingShoot = false;
-    return true;
-  }
-
   reset() {
     this.moveDirection = { x: 0, y: 0 };
     this.lookDirection = { x: 0, y: 0 };
     this.aimDirection = { x: 0, y: 0 };
     this.aiming = false;
     this.jumpPressed = false;
-    this.pendingShoot = false;
   }
 
   cancelScope() {
@@ -184,6 +176,7 @@ export class MobileControls {
     aimShootJoystick
       .on('start', () => {
         this.aiming = true;
+        this.elements.onShootStart?.();
       })
       .on('move', (_evt, data) => {
         if (!this.aiming) {
@@ -200,7 +193,7 @@ export class MobileControls {
           return;
         }
         this.aiming = false;
-        this.pendingShoot = true;
+        this.elements.onShootEnd?.();
         this.aimDirection = { x: 0, y: 0 };
       });
   }

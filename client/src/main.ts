@@ -29,6 +29,8 @@ const mobileControls = new MobileControls({
   cancelScopeButton: ui.cancelScopeButton,
   fullscreenButton: ui.fullscreenButton,
   onCancelScope: updateScopedAim,
+  onShootStart: beginMobileShootHold,
+  onShootEnd: endMobileShootHold,
 });
 
 let arena: Arena | undefined;
@@ -50,6 +52,7 @@ let softFocused = false;
 let jumpBufferedUntil = 0;
 let selectedWeapon = 0;
 let lastPhase: string | undefined;
+let shotHold: ShotHold | null = null;
 const pendingShots = new Map<number, { origin: Vec3; weapon: number }>();
 
 const JUMP_BUFFER_SECONDS = 0.14;
@@ -69,6 +72,11 @@ interface PendingInput {
 interface TimedMetric {
   time: number;
   value: number;
+}
+
+interface ShotHold {
+  weapon: number;
+  startedAt: number;
 }
 
 const keys = {
@@ -159,7 +167,7 @@ renderer.domElement.addEventListener('mousedown', (event) => {
     return;
   }
   if (event.button === 0 && inputFocused()) {
-    tryShoot();
+    beginShootHold();
   }
 });
 
@@ -167,6 +175,10 @@ document.addEventListener('mouseup', (event) => {
   if (event.button === 2) {
     aim.scopeMouse = false;
     updateScopedAim();
+    return;
+  }
+  if (event.button === 0) {
+    endShootHold();
   }
 });
 
@@ -177,6 +189,7 @@ document.addEventListener('pointerlockchange', () => {
   if (pointerLocked) {
     softFocused = false;
   } else {
+    cancelCharge();
     clearScopedAim();
   }
   hud.setPointerLocked(inputFocused(), joined);
@@ -237,6 +250,7 @@ document.addEventListener('keyup', (event) => {
 });
 
 window.addEventListener('blur', () => {
+  cancelCharge();
   keys.forward = false;
   keys.back = false;
   keys.left = false;
@@ -258,6 +272,9 @@ function handleJoined(message: JoinedMessage) {
   inputAccumulator = 0;
   pendingInputs = [];
   selectedWeapon = baseWeaponId();
+  shotHold = null;
+  audio.stopCharge();
+  hud.setCharge(false);
   pendingShots.clear();
   interpolationDelay = 0.16;
   snapshotAgeSamples = [];
@@ -345,6 +362,7 @@ function handleEvents(events: GameEvent[]) {
       case 'match_started':
         hud.clearKillFeed();
         hud.setIntermission(false);
+        cancelCharge(false);
         selectedWeapon = baseWeaponId();
         hud.message(`Round ${event.match_started?.round ?? ''} started`, 'good');
         break;
@@ -449,9 +467,6 @@ function frame() {
     if (mobileControls.enabled) {
       mobileControls.applyFrame(keys, aim, dt);
       updateScopedAim();
-      if (mobileControls.consumeShoot()) {
-        tryShoot();
-      }
     }
     if (!availableWeapons().some((weapon) => weapon.id === selectedWeapon)) {
       selectedWeapon = baseWeaponId();
@@ -611,6 +626,9 @@ function selectWeaponSlot(index: number) {
   if (!weapon) {
     return;
   }
+  if (weapon.id !== selectedWeapon) {
+    cancelCharge();
+  }
   selectedWeapon = weapon.id;
 }
 
@@ -624,6 +642,7 @@ function cycleWeapon(direction: number) {
   if (next === selectedWeapon) {
     return;
   }
+  cancelCharge();
   selectedWeapon = next;
 }
 
@@ -732,6 +751,93 @@ function inputSendInterval(): number {
   return 1 / Math.min(60, rules?.snapshot_rate || 60);
 }
 
+function weaponRequiresCharge(def: WeaponDef | undefined): boolean {
+  return Boolean(def && def.charge_seconds > 0);
+}
+
+function chargeFraction(): number {
+  if (!shotHold) {
+    return 0;
+  }
+  const def = weaponById(shotHold.weapon);
+  if (!def || def.charge_seconds <= 0) {
+    return 0;
+  }
+  return clamp((nowSeconds() - shotHold.startedAt) / def.charge_seconds, 0, 1);
+}
+
+function beginShootHold() {
+  const def = weaponById(selectedWeapon);
+  if (!weaponRequiresCharge(def)) {
+    tryShoot();
+    return;
+  }
+  if (shotHold) {
+    return;
+  }
+  if (inIntermission()) {
+    return;
+  }
+  const local = snapshots.localPlayer(localPlayerId);
+  if (!local?.alive) {
+    hud.message('Respawning', 'bad');
+    return;
+  }
+  const serverNow = connection.estimatedServerTime();
+  if (serverNow !== null && local.reload_ready_at > serverNow) {
+    hud.message(`Reloading ${(local.reload_ready_at - serverNow).toFixed(1)}s`, 'bad');
+    return;
+  }
+  shotHold = { weapon: selectedWeapon, startedAt: nowSeconds() };
+  connection.beginCharge();
+  audio.startCharge(def!.charge_seconds);
+  hud.setCharge(true, 0);
+}
+
+function beginMobileShootHold() {
+  if (weaponRequiresCharge(weaponById(selectedWeapon))) {
+    beginShootHold();
+  }
+}
+
+function endMobileShootHold() {
+  if (shotHold) {
+    endShootHold();
+    return;
+  }
+  tryShoot();
+}
+
+function endShootHold() {
+  if (!shotHold) {
+    return;
+  }
+  const held = shotHold;
+  shotHold = null;
+  const def = weaponById(held.weapon);
+  const fullyCharged = Boolean(def && def.charge_seconds > 0 && nowSeconds() - held.startedAt >= def.charge_seconds);
+  const serverNow = connection.estimatedServerTime();
+  connection.releaseCharge(serverNow ?? 0);
+  audio.stopCharge();
+  hud.setCharge(false);
+  if (!fullyCharged) {
+    return;
+  }
+  predictSelfLaunch();
+}
+
+function cancelCharge(sendCancel = true) {
+  if (!shotHold) {
+    return;
+  }
+  shotHold = null;
+  audio.stopCharge();
+  if (sendCancel) {
+    connection.cancelCharge();
+  }
+  hud.setCharge(false);
+}
+
 function tryShoot() {
   if (inIntermission()) {
     return;
@@ -822,10 +928,14 @@ function snapshotAgeMax(): number | null {
 
 function updateHud(intermission = inIntermission()) {
   const snapshot = snapshots.latest();
+  const localPlayer = snapshots.localPlayer(localPlayerId);
+  if (shotHold && (intermission || !localPlayer?.alive)) {
+    cancelCharge(false);
+  }
   hud.update({
     connection: connection.status(),
     localPlayerId,
-    localPlayer: snapshots.localPlayer(localPlayerId),
+    localPlayer,
     snapshot,
     serverNow: estimatedServerNow(),
     snapshotAge: snapshotAge(),
@@ -834,6 +944,7 @@ function updateHud(intermission = inIntermission()) {
     interpolationDelay,
   });
   hud.setWeapon(weaponLabel(selectedWeapon), selectedWeapon !== baseWeaponId());
+  hud.setCharge(Boolean(shotHold), chargeFraction());
   hud.setIntermission(
     intermission,
     intermission

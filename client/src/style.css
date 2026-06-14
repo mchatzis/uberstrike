@@ -385,7 +385,16 @@ select {
   text-shadow: 0 0 8px rgba(180, 76, 255, 0.7);
 }
 
-#health-track {
+#charge-line {
+  display: none;
+}
+
+#charge-line.visible {
+  display: flex;
+}
+
+#health-track,
+#charge-track {
   height: 8px;
   margin: 6px 0 7px;
   overflow: hidden;
@@ -393,12 +402,28 @@ select {
   background: rgb(238 247 248 / 14%);
 }
 
-#health-fill {
+#charge-track {
+  display: none;
+  height: 6px;
+  margin-top: 0;
+}
+
+#charge-track.visible {
+  display: block;
+}
+
+#health-fill,
+#charge-fill {
   width: 0;
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #69d489, #d7ef7d 68%, #ff7c66);
   transition: width 100ms linear;
+}
+
+#charge-fill {
+  background: linear-gradient(90deg, #34d7e8, #d9fdff);
+  box-shadow: 0 0 12px rgb(102 242 255 / 55%);
 }
 
 #round-panel {

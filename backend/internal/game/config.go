@@ -74,10 +74,11 @@ const (
 	// Lance Rifle: a long-range wall-piercing hitscan sniper. It deliberately does
 	// not grant the harpoon's omniscient X-ray silhouettes; clients only reveal
 	// aimed-at name tags for it.
-	LanceRange        = float32(900)
-	LanceBodyDamage   = 100
-	LanceHeadDamage   = 150
-	LanceUnlockStreak = 1
+	LanceRange         = float32(900)
+	LanceBodyDamage    = 100
+	LanceHeadDamage    = 150
+	LanceUnlockStreak  = 1
+	LanceChargeSeconds = 1.0
 
 	HistorySeconds   = 1.0
 	MaxRewindSeconds = 0.25

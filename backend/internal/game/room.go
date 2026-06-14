@@ -123,6 +123,7 @@ func (r *Room) ResetMatch() Snapshot {
 		player.Deaths = 0
 		player.Streak = 0
 		player.LastShotAt = newShotTimes(-ReloadDelay)
+		player.clearCharge()
 		player.RespawnAt = 0
 		player.BotNextAt = 0
 		if player.BotKind == BotMoving {
@@ -158,6 +159,9 @@ func (r *Room) SetInputDetailed(id PlayerID, input PlayerInput) InputOutcome {
 		return InputOutcome{Sequence: input.Sequence, RejectReason: InputRejectStale}
 	}
 	player.Input = sanitizeInput(input, player.Input)
+	if player.Charging && effectiveWeapon(player) != player.ChargingWeapon {
+		player.clearCharge()
+	}
 	return InputOutcome{Accepted: true, Sequence: player.Input.Sequence}
 }
 
@@ -186,14 +190,101 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		r.recordShotRejected(id, ShotRejectReload, player.Pos, reloadReadyAt)
 		return ShootOutcome{RejectReason: ShotRejectReload, ReloadReadyAt: reloadReadyAt}
 	}
+	def := weaponDef(weapon)
+	if def.ChargeSeconds > 0 {
+		r.recordShotRejected(id, ShotRejectChargeRequired, player.Pos, player.reloadReadyAt(weapon))
+		return ShootOutcome{RejectReason: ShotRejectChargeRequired, ReloadReadyAt: player.reloadReadyAt(weapon)}
+	}
 
+	return r.fireWeapon(player, weapon, estimatedFireTime)
+}
+
+func (r *Room) BeginCharge(id PlayerID) ShootOutcome {
+	player := r.players[id]
+	if player == nil {
+		r.recordShotRejected(id, ShotRejectInvalidPlayer, Vec3{}, 0)
+		return ShootOutcome{RejectReason: ShotRejectInvalidPlayer}
+	}
+	if r.Phase == PhaseIntermission {
+		r.recordShotRejected(id, ShotRejectIntermission, player.Pos, player.reloadReadyAt(effectiveWeapon(player)))
+		return ShootOutcome{RejectReason: ShotRejectIntermission}
+	}
+	weapon := effectiveWeapon(player)
+	if !player.Alive {
+		r.recordShotRejected(id, ShotRejectNotAlive, player.Pos, player.reloadReadyAt(weapon))
+		return ShootOutcome{RejectReason: ShotRejectNotAlive}
+	}
+	if r.Time < player.reloadReadyAt(weapon) {
+		reloadReadyAt := player.reloadReadyAt(weapon)
+		r.recordShotRejected(id, ShotRejectReload, player.Pos, reloadReadyAt)
+		return ShootOutcome{RejectReason: ShotRejectReload, ReloadReadyAt: reloadReadyAt}
+	}
+	def := weaponDef(weapon)
+	if def.ChargeSeconds <= 0 {
+		return ShootOutcome{Accepted: true}
+	}
+
+	player.Charging = true
+	player.ChargingWeapon = weapon
+	player.ChargeStartedAt = r.Time
+	return ShootOutcome{Accepted: true}
+}
+
+func (r *Room) ReleaseCharge(id PlayerID, estimatedFireTime float64) ShootOutcome {
+	player := r.players[id]
+	if player == nil {
+		r.recordShotRejected(id, ShotRejectInvalidPlayer, Vec3{}, 0)
+		return ShootOutcome{RejectReason: ShotRejectInvalidPlayer}
+	}
+	if r.Phase == PhaseIntermission {
+		player.clearCharge()
+		r.recordShotRejected(id, ShotRejectIntermission, player.Pos, player.reloadReadyAt(effectiveWeapon(player)))
+		return ShootOutcome{RejectReason: ShotRejectIntermission}
+	}
+	weapon := effectiveWeapon(player)
+	if !player.Alive {
+		player.clearCharge()
+		r.recordShotRejected(id, ShotRejectNotAlive, player.Pos, player.reloadReadyAt(weapon))
+		return ShootOutcome{RejectReason: ShotRejectNotAlive}
+	}
+	if !player.Charging || player.ChargingWeapon != weapon {
+		player.clearCharge()
+		return ShootOutcome{Accepted: true}
+	}
+
+	def := weaponDef(weapon)
+	if def.ChargeSeconds <= 0 || r.Time-player.ChargeStartedAt < def.ChargeSeconds {
+		player.clearCharge()
+		return ShootOutcome{Accepted: true}
+	}
+	if r.Time < player.reloadReadyAt(weapon) {
+		player.clearCharge()
+		reloadReadyAt := player.reloadReadyAt(weapon)
+		r.recordShotRejected(id, ShotRejectReload, player.Pos, reloadReadyAt)
+		return ShootOutcome{RejectReason: ShotRejectReload, ReloadReadyAt: reloadReadyAt}
+	}
+
+	player.clearCharge()
+	return r.fireWeapon(player, weapon, estimatedFireTime)
+}
+
+func (r *Room) CancelCharge(id PlayerID) ShootOutcome {
+	player := r.players[id]
+	if player == nil {
+		return ShootOutcome{RejectReason: ShotRejectInvalidPlayer}
+	}
+	player.clearCharge()
+	return ShootOutcome{Accepted: true}
+}
+
+func (r *Room) fireWeapon(player *Player, weapon uint8, estimatedFireTime float64) ShootOutcome {
 	fireTime := r.sanitizeFireTime(estimatedFireTime)
 
 	player.Yaw = player.Input.Yaw
 	player.Pitch = player.Input.Pitch
 	originPos := player.Pos
 	if fireTime < r.Time {
-		if h, ok := r.history[id]; ok {
+		if h, ok := r.history[player.ID]; ok {
 			if sample, ok := h.At(fireTime); ok {
 				originPos = sample.Pos
 			}
@@ -214,7 +305,7 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 
 	shot := &Shot{
 		ID:       shotID,
-		Shooter:  id,
+		Shooter:  player.ID,
 		Origin:   origin,
 		Velocity: velocity,
 		FiredAt:  fireTime,
@@ -225,7 +316,7 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 	r.events = append(r.events, Event{
 		Type:      "shot_fired",
 		Time:      r.Time,
-		ShotFired: &ShotFiredEvent{ShotID: shotID, Shooter: id, Origin: origin, Velocity: velocity, FiredAt: fireTime, Weapon: weapon},
+		ShotFired: &ShotFiredEvent{ShotID: shotID, Shooter: player.ID, Origin: origin, Velocity: velocity, FiredAt: fireTime, Weapon: weapon},
 	})
 
 	if def.Kind == KindHitscan || def.Kind == KindMelee {
@@ -242,6 +333,12 @@ func (r *Room) ShootDetailed(id PlayerID, estimatedFireTime float64) ShootOutcom
 		r.advanceShot(shot, r.Time)
 	}
 	return ShootOutcome{ShotID: shotID, Accepted: true}
+}
+
+func (p *Player) clearCharge() {
+	p.Charging = false
+	p.ChargingWeapon = 0
+	p.ChargeStartedAt = 0
 }
 
 func (r *Room) recordShotRejected(id PlayerID, reason ShotRejectReason, position Vec3, reloadReadyAt float64) {
@@ -395,6 +492,7 @@ func (r *Room) startNextRound() {
 		player.Streak = 0
 		player.RespawnAt = 0
 		player.LastShotAt = newShotTimes(r.Time - ReloadDelay)
+		player.clearCharge()
 		r.recordSample(player)
 	}
 	r.events = append(r.events, Event{

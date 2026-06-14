@@ -163,6 +163,51 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			sendBestEffort(outbound, serverMessage{Type: "shoot_ack", ShotID: outcome.ShotID, ServerTime: s.runtime.ServerTime(ctx)})
+		case "shoot_begin":
+			if playerID == 0 {
+				sendError(outbound, "join_required", "join required")
+				continue
+			}
+			outcome, ok := s.runtime.BeginCharge(ctx, playerID)
+			if !ok {
+				sendError(outbound, "shoot_failed", "shoot failed")
+				continue
+			}
+			if !outcome.Accepted {
+				sendShootRejected(outbound, outcome)
+				continue
+			}
+			sendBestEffort(outbound, serverMessage{Type: "charge_ack", ServerTime: s.runtime.ServerTime(ctx)})
+		case "shoot_release":
+			if playerID == 0 {
+				sendError(outbound, "join_required", "join required")
+				continue
+			}
+			outcome, ok := s.runtime.ReleaseCharge(ctx, playerID, message.EstimatedFireTime)
+			if !ok {
+				sendError(outbound, "shoot_failed", "shoot failed")
+				continue
+			}
+			if !outcome.Accepted {
+				sendShootRejected(outbound, outcome)
+				continue
+			}
+			sendBestEffort(outbound, serverMessage{Type: "shoot_ack", ShotID: outcome.ShotID, ServerTime: s.runtime.ServerTime(ctx)})
+		case "shoot_cancel":
+			if playerID == 0 {
+				sendError(outbound, "join_required", "join required")
+				continue
+			}
+			outcome, ok := s.runtime.CancelCharge(ctx, playerID)
+			if !ok {
+				sendError(outbound, "shoot_failed", "shoot failed")
+				continue
+			}
+			if !outcome.Accepted {
+				sendShootRejected(outbound, outcome)
+				continue
+			}
+			sendBestEffort(outbound, serverMessage{Type: "charge_ack", ServerTime: s.runtime.ServerTime(ctx)})
 		case "leave":
 			if playerID != 0 {
 				s.runtime.LeaveWithReason(ctx, playerID, game.LeaveReasonLeft)

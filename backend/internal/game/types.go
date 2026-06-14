@@ -51,26 +51,29 @@ type InputOutcome struct {
 }
 
 type Player struct {
-	ID         PlayerID
-	Name       string
-	AvatarID   AvatarID
-	Pos        Vec3
-	Vel        Vec3
-	Yaw        float32
-	Pitch      float32
-	Input      PlayerInput
-	OnGround   bool
-	Health     int
-	Alive      bool
-	Score      int
-	Kills      int
-	Deaths     int
-	Streak     int
-	LastShotAt [WeaponCount]float64
-	RespawnAt  float64
-	IsBot      bool
-	BotKind    BotKind
-	BotNextAt  float64
+	ID              PlayerID
+	Name            string
+	AvatarID        AvatarID
+	Pos             Vec3
+	Vel             Vec3
+	Yaw             float32
+	Pitch           float32
+	Input           PlayerInput
+	OnGround        bool
+	Health          int
+	Alive           bool
+	Score           int
+	Kills           int
+	Deaths          int
+	Streak          int
+	LastShotAt      [WeaponCount]float64
+	ChargingWeapon  uint8
+	ChargeStartedAt float64
+	Charging        bool
+	RespawnAt       float64
+	IsBot           bool
+	BotKind         BotKind
+	BotNextAt       float64
 }
 
 type BotKind int
@@ -106,10 +109,11 @@ const (
 type ShotRejectReason string
 
 const (
-	ShotRejectInvalidPlayer ShotRejectReason = "invalid_player"
-	ShotRejectNotAlive      ShotRejectReason = "not_alive"
-	ShotRejectReload        ShotRejectReason = "reload"
-	ShotRejectIntermission  ShotRejectReason = "intermission"
+	ShotRejectInvalidPlayer  ShotRejectReason = "invalid_player"
+	ShotRejectNotAlive       ShotRejectReason = "not_alive"
+	ShotRejectReload         ShotRejectReason = "reload"
+	ShotRejectIntermission   ShotRejectReason = "intermission"
+	ShotRejectChargeRequired ShotRejectReason = "charge_required"
 )
 
 type Phase string

@@ -154,6 +154,18 @@ export class GameConnection {
     this.send({ type: 'shoot', estimated_fire_time: estimatedFireTime });
   }
 
+  beginCharge() {
+    this.send({ type: 'shoot_begin' });
+  }
+
+  releaseCharge(estimatedFireTime: number) {
+    this.send({ type: 'shoot_release', estimated_fire_time: estimatedFireTime });
+  }
+
+  cancelCharge() {
+    this.send({ type: 'shoot_cancel' });
+  }
+
   estimatedServerTime(): number | null {
     if (!this.debug.calibrated || this.debug.clockOffset === null) {
       return null;

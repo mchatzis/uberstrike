@@ -326,6 +326,7 @@ func (r *Room) dealDamage(shotID ShotID, shooterID, targetID PlayerID, damage in
 	target.Vel = Vec3{}
 	target.Deaths++
 	target.Streak = 0
+	target.clearCharge()
 	target.RespawnAt = r.Time + RespawnDelay
 
 	killerScore := 0
@@ -397,6 +398,7 @@ func (r *Room) processRespawns() {
 		player.Alive = true
 		player.OnGround = true
 		player.RespawnAt = 0
+		player.clearCharge()
 		r.events = append(r.events, Event{
 			Type:            "player_respawned",
 			Time:            r.Time,

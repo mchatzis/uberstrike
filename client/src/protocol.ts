@@ -73,6 +73,7 @@ export interface WeaponDef {
   cooldown: number;
   body_damage: number;
   head_damage: number;
+  charge_seconds: number;
   move_speed_mul: number;
   scoped_move_mul: number;
   gravity_mul: number;
@@ -247,7 +248,7 @@ export interface GameEvent {
 }
 
 export interface ServerMessage {
-  type: 'joined' | 'pong' | 'input_ack' | 'shoot_ack' | 'snapshot' | 'events' | 'error' | 'left' | string;
+  type: 'joined' | 'pong' | 'input_ack' | 'shoot_ack' | 'charge_ack' | 'snapshot' | 'events' | 'error' | 'left' | string;
   player_id?: PlayerId;
   shot_id?: ShotId;
   sequence?: number;

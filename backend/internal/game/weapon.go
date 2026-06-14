@@ -24,9 +24,10 @@ type WeaponDef struct {
 	Kind         WeaponKind `json:"kind"`
 	UnlockStreak int        `json:"unlock_streak"` // 0 = base weapon, always available
 
-	Cooldown   float64 `json:"cooldown"` // seconds between shots
-	BodyDamage int     `json:"body_damage"`
-	HeadDamage int     `json:"head_damage"`
+	Cooldown      float64 `json:"cooldown"` // seconds between shots
+	BodyDamage    int     `json:"body_damage"`
+	HeadDamage    int     `json:"head_damage"`
+	ChargeSeconds float64 `json:"charge_seconds"` // 0 = fires immediately
 
 	MoveSpeedMul  float32 `json:"move_speed_mul"`  // multiplier of base MoveSpeed
 	ScopedMoveMul float32 `json:"scoped_move_mul"` // 0 = cannot scope
@@ -136,7 +137,7 @@ var weaponCatalog = []WeaponDef{
 	},
 	{
 		ID: WeaponLance, Name: "Lance Rifle", Kind: KindHitscan, UnlockStreak: LanceUnlockStreak,
-		Cooldown: ReloadDelay, BodyDamage: LanceBodyDamage, HeadDamage: LanceHeadDamage,
+		Cooldown: ReloadDelay, BodyDamage: LanceBodyDamage, HeadDamage: LanceHeadDamage, ChargeSeconds: LanceChargeSeconds,
 		MoveSpeedMul: 0.9, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: LanceRange, GravityScale: 0, PenetratesWalls: true,
 		ScopeMode: "sniper",

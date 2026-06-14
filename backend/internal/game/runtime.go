@@ -35,6 +35,9 @@ const (
 	commandLeave
 	commandInput
 	commandShoot
+	commandBeginCharge
+	commandReleaseCharge
+	commandCancelCharge
 	commandSnapshot
 	commandPlayer
 	commandReset
@@ -115,6 +118,21 @@ func (rt *Runtime) Shoot(ctx context.Context, id PlayerID, estimatedFireTime flo
 
 func (rt *Runtime) ShootDetailed(ctx context.Context, id PlayerID, estimatedFireTime float64) (ShootOutcome, bool) {
 	reply, ok := rt.call(ctx, runtimeCommand{kind: commandShoot, id: id, fireTime: estimatedFireTime})
+	return reply.shoot, ok && reply.ok
+}
+
+func (rt *Runtime) BeginCharge(ctx context.Context, id PlayerID) (ShootOutcome, bool) {
+	reply, ok := rt.call(ctx, runtimeCommand{kind: commandBeginCharge, id: id})
+	return reply.shoot, ok && reply.ok
+}
+
+func (rt *Runtime) ReleaseCharge(ctx context.Context, id PlayerID, estimatedFireTime float64) (ShootOutcome, bool) {
+	reply, ok := rt.call(ctx, runtimeCommand{kind: commandReleaseCharge, id: id, fireTime: estimatedFireTime})
+	return reply.shoot, ok && reply.ok
+}
+
+func (rt *Runtime) CancelCharge(ctx context.Context, id PlayerID) (ShootOutcome, bool) {
+	reply, ok := rt.call(ctx, runtimeCommand{kind: commandCancelCharge, id: id})
 	return reply.shoot, ok && reply.ok
 }
 
@@ -265,6 +283,15 @@ func (rt *Runtime) handle(room *Room, command runtimeCommand, subscribers map[ui
 		reply.input = room.SetInputDetailed(command.id, command.input)
 	case commandShoot:
 		reply.shoot = room.ShootDetailed(command.id, command.fireTime)
+		reply.shotID = reply.shoot.ShotID
+	case commandBeginCharge:
+		reply.shoot = room.BeginCharge(command.id)
+		reply.shotID = reply.shoot.ShotID
+	case commandReleaseCharge:
+		reply.shoot = room.ReleaseCharge(command.id, command.fireTime)
+		reply.shotID = reply.shoot.ShotID
+	case commandCancelCharge:
+		reply.shoot = room.CancelCharge(command.id)
 		reply.shotID = reply.shoot.ShotID
 	case commandSnapshot:
 		reply.snapshot = room.Snapshot()

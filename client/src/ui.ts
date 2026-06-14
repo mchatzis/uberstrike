@@ -53,6 +53,9 @@ export class Hud {
   private readonly reloadStatus: HTMLElement;
   private readonly respawnStatus: HTMLElement;
   private readonly weaponStatus: HTMLElement;
+  private readonly chargeStatus: HTMLElement;
+  private readonly chargeTrack: HTMLElement;
+  private readonly chargeFill: HTMLElement;
   private readonly scoreboardBody: HTMLElement;
   private readonly messages: HTMLElement;
   private readonly debugOverlay: HTMLElement;
@@ -147,6 +150,8 @@ export class Hud {
             <div class="status-line"><span>Reload</span><strong id="reload-status">--</strong></div>
             <div class="status-line"><span>Respawn</span><strong id="respawn-status">--</strong></div>
             <div class="status-line"><span>Weapon</span><strong id="weapon-status">Rifle</strong></div>
+            <div id="charge-line" class="status-line"><span>Charge</span><strong id="charge-status">--</strong></div>
+            <div id="charge-track"><div id="charge-fill"></div></div>
           </section>
 
           <section id="round-panel" class="hud-panel">
@@ -166,6 +171,9 @@ export class Hud {
     this.reloadStatus = this.required('reload-status');
     this.respawnStatus = this.required('respawn-status');
     this.weaponStatus = this.required('weapon-status');
+    this.chargeStatus = this.required('charge-status');
+    this.chargeTrack = this.required('charge-track');
+    this.chargeFill = this.required('charge-fill');
     this.scoreboardBody = this.required('scoreboard-body');
     this.messages = this.required('messages');
     this.debugOverlay = this.required('debug-overlay');
@@ -237,6 +245,19 @@ export class Hud {
   setWeapon(label: string, highlight: boolean) {
     this.weaponStatus.textContent = label;
     this.weaponStatus.classList.toggle('laser', highlight);
+  }
+
+  setCharge(visible: boolean, fraction = 0) {
+    this.chargeTrack.classList.toggle('visible', visible);
+    this.chargeStatus.parentElement?.classList.toggle('visible', visible);
+    if (!visible) {
+      this.chargeStatus.textContent = '--';
+      this.chargeFill.style.width = '0%';
+      return;
+    }
+    const clamped = Math.max(0, Math.min(1, fraction));
+    this.chargeStatus.textContent = clamped >= 1 ? 'Ready' : `${Math.round(clamped * 100)}%`;
+    this.chargeFill.style.width = `${(clamped * 100).toFixed(0)}%`;
   }
 
   flashDamage() {
