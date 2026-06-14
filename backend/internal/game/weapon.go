@@ -93,7 +93,7 @@ var weaponCatalog = []WeaponDef{
 		Cooldown: 1.5, BodyDamage: MaxHealth, HeadDamage: MaxHealth,
 		MoveSpeedMul: 2.5, ScopedMoveMul: 0,
 		GravityMul: 2.4, JumpMul: 1.3,
-		Range:     9,
+		Range: 10, SpreadDeg: 20,
 		ScopeMode: "none",
 		Color:     0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
 	},
@@ -208,6 +208,66 @@ func applySelfLaunch(p *Player, def WeaponDef, direction Vec3) {
 	}
 	p.Vel = p.Vel.Add(direction.Mul(-def.LaunchImpulse))
 	p.OnGround = false
+}
+
+// resolveMeleeCone makes a melee swing connect with the closest enemy inside a forgiving
+// cone in front of the shooter, rather than requiring a precise ray hit. SpreadDeg is the
+// cone half-angle. Targets behind walls are ignored unless the weapon penetrates.
+func (r *Room) resolveMeleeCone(shot *Shot, origin, direction Vec3, fireTime float64) {
+	def := weaponDef(shot.Weapon)
+	cosLimit := float32(math.Cos(float64(def.SpreadDeg) * math.Pi / 180))
+
+	var bestTarget PlayerID
+	var bestPos Vec3
+	bestDist := float32(math.MaxFloat32)
+	for id, player := range r.players {
+		if id == shot.Shooter || !player.Alive {
+			continue
+		}
+		pos := player.Pos
+		if fireTime < r.Time {
+			if h, ok := r.history[id]; ok {
+				if sample, ok := h.At(fireTime); ok {
+					if !sample.Alive {
+						continue
+					}
+					pos = sample.Pos
+				}
+			}
+		}
+		center := pos.Add(Vec3{Y: PlayerHeight * 0.5})
+		to := center.Sub(origin)
+		dist := to.Len()
+		if dist > def.Range || dist < 1e-4 {
+			continue
+		}
+		if Dot(to.Mul(1/dist), direction) < cosLimit {
+			continue
+		}
+		if !def.PenetratesWalls {
+			if _, blocked := r.segmentHitsWorld(origin, center, false); blocked {
+				continue
+			}
+		}
+		if dist < bestDist {
+			bestDist = dist
+			bestTarget = id
+			bestPos = center
+		}
+	}
+
+	if bestTarget != 0 {
+		outcome := r.applyHit(shot.ID, shot.Shooter, bestTarget, shot.Weapon, ShotHitBody, bestPos)
+		r.resolveShot(shot, ShotHitBody, bestTarget, bestPos, outcome, fireTime)
+		return
+	}
+
+	end := origin.Add(direction.Mul(def.Range))
+	pos := end
+	if fraction, ok := r.segmentHitsWorld(origin, end, def.PenetratesWalls); ok {
+		pos = pointAlongSegment(origin, end, fraction)
+	}
+	r.resolveShot(shot, ShotHitWorld, 0, pos, hitOutcome{}, fireTime)
 }
 
 // resolveHitscan performs an instantaneous trace along the aim direction out to the

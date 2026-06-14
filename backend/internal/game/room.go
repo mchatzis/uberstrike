@@ -320,9 +320,12 @@ func (r *Room) fireWeapon(player *Player, weapon uint8, estimatedFireTime float6
 	})
 
 	if def.Kind == KindHitscan || def.Kind == KindMelee {
-		if def.PelletCount > 1 {
+		switch {
+		case def.Kind == KindMelee:
+			r.resolveMeleeCone(shot, origin, direction, fireTime)
+		case def.PelletCount > 1:
 			r.resolveShotgun(shot, origin, direction, fireTime)
-		} else {
+		default:
 			r.resolveHitscan(shot, origin, direction, fireTime)
 		}
 		return ShootOutcome{ShotID: shotID, Accepted: true}
