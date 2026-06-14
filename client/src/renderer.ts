@@ -93,6 +93,12 @@ const WEAPON_LENGTH_RATIO = 0.38;
 const ROBOT_NATIVE_HEIGHT_FALLBACK = 1.86;
 const LOCAL_BEAM_MIN_LENGTH = 2.5;
 const LOCAL_BEAM_DURATION = 0.26;
+const TRAJECTORY_TUBE_RADIUS = 0.22;
+const CHERRY = 0xde3163;
+const CHERRY_DARK = 0x7a2438;
+const CHERRY_MID = 0x9e2f45;
+const CHERRY_LIGHT = 0xb83a52;
+const CHERRY_GLOW = 0xff6b8a;
 
 // Enemy name tags are revealed only when the aim ray crosses their body box (grown
 // by this padding for aim slack), within line of sight, and inside range — far
@@ -181,8 +187,8 @@ export class GameRenderer {
   private readonly grenadeViewModel: THREE.Group;
   private readonly harpoonViewModel: THREE.Group;
   private readonly trajectoryGroup = new THREE.Group();
-  private readonly trajectoryLineMaterial: THREE.LineDashedMaterial;
-  private readonly trajectoryLine: THREE.Line;
+  private readonly trajectoryArcMaterial: THREE.MeshBasicMaterial;
+  private readonly trajectoryArc: THREE.Mesh;
   private readonly trajectoryMarkerMaterial: THREE.MeshBasicMaterial;
   private readonly trajectoryMarker: THREE.Mesh;
   private robotTemplate: RobotTemplate | null = null;
@@ -237,25 +243,23 @@ export class GameRenderer {
     this.camera.add(this.viewModelRoot);
     this.scene.add(this.camera);
 
-    this.trajectoryLineMaterial = new THREE.LineDashedMaterial({
-      color: 0x6fcf57,
+    this.trajectoryArcMaterial = new THREE.MeshBasicMaterial({
+      color: CHERRY,
       transparent: true,
-      opacity: 0.85,
-      dashSize: 0.6,
-      gapSize: 0.4,
+      opacity: 0.88,
       depthWrite: false,
     });
-    this.trajectoryLine = new THREE.Line(new THREE.BufferGeometry(), this.trajectoryLineMaterial);
+    this.trajectoryArc = new THREE.Mesh(new THREE.BufferGeometry(), this.trajectoryArcMaterial);
     this.trajectoryMarkerMaterial = new THREE.MeshBasicMaterial({
-      color: 0x6fcf57,
+      color: CHERRY,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.72,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this.trajectoryMarker = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), this.trajectoryMarkerMaterial);
+    this.trajectoryMarker = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.05, 48), this.trajectoryMarkerMaterial);
     this.trajectoryMarker.rotation.x = -Math.PI / 2;
-    this.trajectoryGroup.add(this.trajectoryLine, this.trajectoryMarker);
+    this.trajectoryGroup.add(this.trajectoryArc, this.trajectoryMarker);
     this.trajectoryGroup.visible = false;
     this.effectsGroup.add(this.trajectoryGroup);
 
@@ -384,7 +388,7 @@ export class GameRenderer {
     this.updateViewModel(frame.local, frame.weapon);
     this.updatePlayers(frame.players, frame.localPlayerId);
     this.updateShots(frame.shots, frame.localPlayerId, frame.serverNow);
-    this.updateTrajectory(frame.trajectory, frame.weapon);
+    this.updateTrajectory(frame.trajectory);
     this.updateEffects(frame.serverNow);
     this.renderer.render(this.scene, this.camera);
   }
@@ -544,24 +548,25 @@ export class GameRenderer {
     [...this.podiumPlayerVisuals.keys()].forEach((id) => this.removePodiumPlayer(id));
   }
 
-  private updateTrajectory(trajectory: Trajectory | null, weapon: number) {
+  private updateTrajectory(trajectory: Trajectory | null) {
     if (!trajectory || trajectory.points.length < 2) {
       this.trajectoryGroup.visible = false;
       return;
     }
     this.trajectoryGroup.visible = true;
-    const color = this.rules?.weapons.find((w) => w.id === weapon)?.color ?? 0x6fcf57;
-    this.trajectoryLineMaterial.color.setHex(color);
-    this.trajectoryMarkerMaterial.color.setHex(color);
+    this.trajectoryArcMaterial.color.setHex(CHERRY);
+    this.trajectoryMarkerMaterial.color.setHex(CHERRY);
 
     const points = trajectory.points.map((p) => new THREE.Vector3(p.x, p.y, p.z));
-    this.trajectoryLine.geometry.dispose();
-    this.trajectoryLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
-    this.trajectoryLine.computeLineDistances();
+    const curve = new THREE.CatmullRomCurve3(points);
+    const segments = Math.min(Math.max(points.length * 4, 32), 128);
+    const arcGeometry = new THREE.TubeGeometry(curve, segments, TRAJECTORY_TUBE_RADIUS, 10, false);
+    this.trajectoryArc.geometry.dispose();
+    this.trajectoryArc.geometry = arcGeometry;
 
     const detonation = trajectory.detonation;
     this.trajectoryMarker.position.set(detonation.x, detonation.y + 0.05, detonation.z);
-    this.trajectoryMarker.scale.setScalar(Math.max(0.5, trajectory.splashRadius));
+    this.trajectoryMarker.scale.setScalar(Math.max(0.55, trajectory.splashRadius));
   }
 
   addImpact(position: Vec3, kind: 'body' | 'head' | 'world' | 'death') {
@@ -953,21 +958,21 @@ export class GameRenderer {
     const glow = (color: number, opacity = 0.9) =>
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.16), metal(0x3f5a3a));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.16), metal(CHERRY_DARK));
     body.position.set(0, 0, 0.05);
     group.add(body);
 
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.26, 12), metal(0x4f6a48));
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.26, 12), metal(CHERRY_MID));
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.01, -0.13);
     group.add(barrel);
 
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), metal(0x5e7a54));
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), metal(CHERRY_LIGHT));
     drum.rotation.z = Math.PI / 2;
     drum.position.set(0, -0.02, 0.04);
     group.add(drum);
 
-    const grenade = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 0), glow(0x9cf07a, 0.95));
+    const grenade = new THREE.Mesh(new THREE.IcosahedronGeometry(0.04, 0), glow(CHERRY_GLOW, 0.95));
     grenade.position.set(0, 0.01, -0.27);
     group.add(grenade);
 

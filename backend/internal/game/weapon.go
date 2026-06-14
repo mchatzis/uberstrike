@@ -91,7 +91,7 @@ var weaponCatalog = []WeaponDef{
 		Cooldown: 1.8, MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: GrenadeProjectileSpeed, GravityScale: 1, MaxAge: GrenadeFuse,
 		SplashRadius: GrenadeSplashRadius, SplashDamage: GrenadeSplashDamage,
-		Color: 0x6fcf57, Sound: "explosion", ViewModel: "grenade",
+		Color: 0xde3163, Sound: "explosion", ViewModel: "grenade",
 	},
 	{
 		ID: WeaponHarpoon, Name: "Harpoon", Kind: KindHitscan, UnlockStreak: HarpoonUnlockStreak,

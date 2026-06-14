@@ -549,15 +549,14 @@ function renderPrediction(): PredictionState | null {
   };
 }
 
-// Aim arc for arcing projectile weapons (grenade launcher). The flat-trajectory cannon
-// is excluded since its preview would be a straight line. Mirrors the server's muzzle:
-// player feet + eye height, aimed along the current look angles.
+// Aim arc for the grenade launcher only. Mirrors the server's muzzle: player feet +
+// eye height, aimed along the current look angles.
 function currentTrajectory() {
   if (!joined || !arena || !rules) {
     return null;
   }
   const def = weaponById(selectedWeapon);
-  if (!def || def.kind !== 'projectile' || def.gravity_scale <= 0) {
+  if (!def || def.view_model !== 'grenade') {
     return null;
   }
   const local = renderPrediction();
