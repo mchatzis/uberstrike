@@ -235,8 +235,13 @@ func (r *Room) resolveMeleeCone(shot *Shot, origin, direction Vec3, fireTime flo
 				}
 			}
 		}
-		center := pos.Add(Vec3{Y: PlayerHeight * 0.5})
-		to := center.Sub(origin)
+		// Measure the cone to the nearest point on the target's vertical axis (feet to
+		// head) rather than a fixed center, so the angular slack is uniform around the
+		// whole tall silhouette instead of generous sideways but strict up/down.
+		feet := Vec3{X: pos.X, Y: pos.Y, Z: pos.Z}
+		head := Vec3{X: pos.X, Y: pos.Y + PlayerHeight, Z: pos.Z}
+		target := closestSegmentPointToRay(feet, head, origin, direction)
+		to := target.Sub(origin)
 		dist := to.Len()
 		if dist > def.Range || dist < 1e-4 {
 			continue
@@ -245,14 +250,14 @@ func (r *Room) resolveMeleeCone(shot *Shot, origin, direction Vec3, fireTime flo
 			continue
 		}
 		if !def.PenetratesWalls {
-			if _, blocked := r.segmentHitsWorld(origin, center, false); blocked {
+			if _, blocked := r.segmentHitsWorld(origin, target, false); blocked {
 				continue
 			}
 		}
 		if dist < bestDist {
 			bestDist = dist
 			bestTarget = id
-			bestPos = center
+			bestPos = target
 		}
 	}
 
@@ -268,6 +273,28 @@ func (r *Room) resolveMeleeCone(shot *Shot, origin, direction Vec3, fireTime flo
 		pos = pointAlongSegment(origin, end, fraction)
 	}
 	r.resolveShot(shot, ShotHitWorld, 0, pos, hitOutcome{}, fireTime)
+}
+
+// closestSegmentPointToRay returns the point on segment [b0,b1] nearest to the ray from
+// rayOrigin along rayDir (which must be unit length), clamped to the segment ends.
+func closestSegmentPointToRay(b0, b1, rayOrigin, rayDir Vec3) Vec3 {
+	u := b1.Sub(b0)
+	w0 := b0.Sub(rayOrigin)
+	a := Dot(u, u)
+	b := Dot(u, rayDir)
+	d := Dot(u, w0)
+	e := Dot(rayDir, w0)
+	denom := a - b*b
+	var s float32
+	if denom > 1e-6 {
+		s = (b*e - d) / denom
+	}
+	if s < 0 {
+		s = 0
+	} else if s > 1 {
+		s = 1
+	}
+	return b0.Add(u.Mul(s))
 }
 
 // resolveHitscan performs an instantaneous trace along the aim direction out to the
