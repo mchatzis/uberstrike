@@ -116,7 +116,7 @@ var weaponCatalog = []WeaponDef{
 	},
 	{
 		ID: WeaponHarpoon, Name: "Harpoon", Kind: KindHitscan, UnlockStreak: HarpoonUnlockStreak,
-		Cooldown: 2.8, BodyDamage: HarpoonBodyDamage, HeadDamage: HarpoonHeadDamage,
+		Cooldown: 1.3, BodyDamage: HarpoonBodyDamage, HeadDamage: HarpoonHeadDamage,
 		MoveSpeedMul: 0.9, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
 		Range: HarpoonRange, GravityScale: 0, PenetratesWalls: true,
 		ScopeMode: "sniper",
