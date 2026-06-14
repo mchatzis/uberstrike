@@ -367,7 +367,7 @@ export class Hud {
     }, 480);
   }
 
-  message(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
+  message(text: string, tone: 'info' | 'good' | 'bad' | 'kill' = 'info') {
     const item = document.createElement('div');
     item.className = `message ${tone}`;
     item.textContent = text;

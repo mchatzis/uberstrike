@@ -497,7 +497,12 @@ function handlePlayerDied(event: GameEvent) {
     localInvolvement,
   });
 
-  if (died.killer === localPlayerId) {
+  if (died.killer === localPlayerId && died.player !== localPlayerId) {
+    const headshot = died.result === 'hit_head';
+    hud.message(`You ⚔️ ${playerLabel(died.player)}${headshot ? ' 🎯' : ''}`, 'kill');
+    if (!headshot) {
+      audio.play('success');
+    }
     const unlocked = weaponCatalog().find((weapon) => weapon.unlock_streak > 0 && weapon.unlock_streak === died.killer_streak);
     if (unlocked) {
       hud.message(`${unlocked.name} unlocked! Press Q / E or F to switch`, 'good');
