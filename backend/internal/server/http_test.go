@@ -210,7 +210,7 @@ func TestDebugJoinReturnsInitialSnapshot(t *testing.T) {
 	if body.PlayerID == 0 {
 		t.Fatal("missing player id")
 	}
-	if len(body.Snapshot.Players) != 3 {
+	if len(body.Snapshot.Players) != 4 {
 		t.Fatalf("expected human plus practice bots in initial snapshot, got %d players", len(body.Snapshot.Players))
 	}
 	if body.Snapshot.Players[0].AvatarID != game.AvatarXBot {
@@ -320,7 +320,7 @@ func TestDebugResetReturnsFreshSnapshot(t *testing.T) {
 	if body.Snapshot.Time != 0 || body.Snapshot.Round != 1 || body.Snapshot.ActiveShots != 0 {
 		t.Fatalf("expected fresh reset snapshot, got %+v", body.Snapshot)
 	}
-	if len(body.Snapshot.Players) != 3 {
+	if len(body.Snapshot.Players) != 4 {
 		t.Fatalf("expected human plus practice bots after reset, got %d players", len(body.Snapshot.Players))
 	}
 }

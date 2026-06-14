@@ -27,8 +27,8 @@ func TestRoomJoinAddsPracticeBots(t *testing.T) {
 		t.Fatal("expected non-zero player id")
 	}
 	snapshot := room.Snapshot()
-	if len(snapshot.Players) != 3 {
-		t.Fatalf("expected 1 human and 2 bots, got %d players", len(snapshot.Players))
+	if len(snapshot.Players) != 4 {
+		t.Fatalf("expected 1 human and 3 bots, got %d players", len(snapshot.Players))
 	}
 	events := room.DrainEvents()
 	var botJoins int
@@ -37,8 +37,8 @@ func TestRoomJoinAddsPracticeBots(t *testing.T) {
 			botJoins++
 		}
 	}
-	if botJoins != 2 {
-		t.Fatalf("expected two bot join events, got %d in %+v", botJoins, events)
+	if botJoins != 3 {
+		t.Fatalf("expected three bot join events, got %d in %+v", botJoins, events)
 	}
 }
 
@@ -63,8 +63,8 @@ func TestPracticeBotsEmitLeaveEventsWhenSecondHumanJoins(t *testing.T) {
 			botLeaves++
 		}
 	}
-	if botLeaves != 2 {
-		t.Fatalf("expected two practice bot leave events, got %d in %+v", botLeaves, events)
+	if botLeaves != 3 {
+		t.Fatalf("expected three practice bot leave events, got %d in %+v", botLeaves, events)
 	}
 }
 
@@ -596,7 +596,7 @@ func TestShotHitsPlayerBeforeWall(t *testing.T) {
 		{Min: Vec3{X: -10, Y: 0, Z: 60}, Max: Vec3{X: 10, Y: 10, Z: 62}},
 	}
 	arena.Portals = nil
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}, {X: -20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)
@@ -619,7 +619,7 @@ func TestShotResolvedIncludesImpactTiming(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
 	arena.Portals = nil
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}, {X: -20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)
@@ -650,7 +650,7 @@ func TestLeavingPlayerRemovesActiveShots(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
 	arena.Portals = nil
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 50, Y: 0, Z: 50}, {X: -50, Y: 0, Z: 50}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 50, Y: 0, Z: 50}, {X: -50, Y: 0, Z: 50}, {X: 0, Y: 0, Z: -50}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)
@@ -681,7 +681,7 @@ func TestShotHitsWallBeforePlayer(t *testing.T) {
 	arena.Obstacles = []AABB{
 		{Min: Vec3{X: -10, Y: 0, Z: 20}, Max: Vec3{X: 10, Y: 10, Z: 22}},
 	}
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}, {X: -20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)
@@ -704,7 +704,7 @@ func TestBodyShotDamagesButDoesNotKill(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
 	arena.Portals = nil
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}, {X: -20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)
@@ -737,7 +737,7 @@ func TestShootUsesLatestInputAim(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
 	arena.Portals = nil
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 0, Y: 0, Z: 40}, {X: 20, Y: 0, Z: 0}, {X: -20, Y: 0, Z: 0}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)
@@ -758,7 +758,7 @@ func TestSnapshotIncludesActiveShotState(t *testing.T) {
 	arena := DefaultArena()
 	arena.Obstacles = nil
 	arena.Portals = nil
-	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 50, Y: 0, Z: 50}, {X: -50, Y: 0, Z: 50}}
+	arena.Spawns = []Vec3{{X: 0, Y: 0, Z: 0}, {X: 50, Y: 0, Z: 50}, {X: -50, Y: 0, Z: 50}, {X: 0, Y: 0, Z: -50}}
 	room := NewRoom(arena)
 	shooter, _ := room.Join("Shooter")
 	room.Step(1.0 / TickRate)

@@ -82,6 +82,7 @@ const (
 	BotNone BotKind = iota
 	BotStationary
 	BotMoving
+	BotJumping
 )
 
 type Shot struct {

@@ -14,7 +14,7 @@ func TestRuntimeOwnsRoomState(t *testing.T) {
 	if !ok {
 		t.Fatal("join failed")
 	}
-	if len(snapshot.Players) != 3 {
+	if len(snapshot.Players) != 4 {
 		t.Fatalf("expected initial snapshot with human plus practice bots, got %d players", len(snapshot.Players))
 	}
 	if !rt.SetInput(ctx, id, PlayerInput{Forward: true, Yaw: 0}) {
@@ -24,7 +24,7 @@ func TestRuntimeOwnsRoomState(t *testing.T) {
 	if !ok {
 		t.Fatal("snapshot failed")
 	}
-	if len(snapshot.Players) != 3 {
+	if len(snapshot.Players) != 4 {
 		t.Fatalf("expected human plus practice bots, got %d players", len(snapshot.Players))
 	}
 }
@@ -44,7 +44,7 @@ func TestRuntimeStatsTrackActivity(t *testing.T) {
 		if !ok {
 			t.Fatal("stats failed")
 		}
-		if stats.Ticks > 0 && stats.Room.Humans == 1 && stats.Room.Bots == 2 && stats.CommandsHandled > 0 {
+		if stats.Ticks > 0 && stats.Room.Humans == 1 && stats.Room.Bots == 3 && stats.CommandsHandled > 0 {
 			return
 		}
 	}
