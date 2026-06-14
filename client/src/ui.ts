@@ -131,9 +131,9 @@ export class Hud {
               <div><dt>Rifle</dt><dd>Bullets drop.</dd></div>
               <div><dt>Club</dt><dd>Go faster. Higher gravity.</dd></div>
               <div><dt>Cannon</dt><dd>Shoot at ground to launch yourself.</dd></div>
-              <div><dt>Harpoon</dt><dd>Reveals enemies. Pierces walls. Very short range.</dd></div>
+              <div><dt>Harpoon</dt><dd>Reveals all enemies. Pierces walls. Very short range.</dd></div>
               <div><dt>Laser</dt><dd>No bullet drop.</dd></div>
-              <div><dt>Lance Rifle</dt><dd>Pierces walls. No bullet drop.</dd></div>
+              <div><dt>Lance Rifle</dt><dd>Pierces walls. Reveals enemy behind a wall when pointed at them.</dd></div>
               <div><dt>Shotgun</dt><dd>Walk through obstacles.</dd></div>
               <div><dt>Grenade Launcher</dt><dd>Curved path.</dd></div>
             </dl>
