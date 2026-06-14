@@ -51,6 +51,7 @@ let pointerLocked = false;
 let softFocused = false;
 let jumpBufferedUntil = 0;
 let selectedWeapon = 0;
+let previousWeapon: number | null = null;
 let lastPhase: string | undefined;
 let shotHold: ShotHold | null = null;
 const pendingShots = new Map<number, { origin: Vec3; weapon: number }>();
@@ -224,6 +225,16 @@ document.addEventListener('keydown', (event) => {
     event.preventDefault();
     return;
   }
+  if (event.code === 'KeyF') {
+    swapToPreviousWeapon();
+    event.preventDefault();
+    return;
+  }
+  if (event.code === 'KeyH' && joined) {
+    hud.toggleHelp();
+    event.preventDefault();
+    return;
+  }
   const slotMatch = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
   if (slotMatch) {
     selectWeaponSlot(Number(slotMatch[1]) - 1);
@@ -272,6 +283,7 @@ function handleJoined(message: JoinedMessage) {
   inputAccumulator = 0;
   pendingInputs = [];
   selectedWeapon = baseWeaponId();
+  previousWeapon = null;
   shotHold = null;
   audio.stopCharge();
   hud.setCharge(false);
@@ -364,6 +376,7 @@ function handleEvents(events: GameEvent[]) {
         hud.setIntermission(false);
         cancelCharge(false);
         selectedWeapon = baseWeaponId();
+        previousWeapon = null;
         hud.message(`Round ${event.match_started?.round ?? ''} started`, 'good');
         break;
       case 'match_ended':
@@ -452,7 +465,7 @@ function handlePlayerDied(event: GameEvent) {
   if (died.killer === localPlayerId) {
     const unlocked = weaponCatalog().find((weapon) => weapon.unlock_streak > 0 && weapon.unlock_streak === died.killer_streak);
     if (unlocked) {
-      hud.message(`${unlocked.name} unlocked! Press Q / E to switch`, 'good');
+      hud.message(`${unlocked.name} unlocked! Press Q / E or F to switch`, 'good');
     }
   }
 }
@@ -469,7 +482,7 @@ function frame() {
       updateScopedAim();
     }
     if (!availableWeapons().some((weapon) => weapon.id === selectedWeapon)) {
-      selectedWeapon = baseWeaponId();
+      commitWeaponSwitch(baseWeaponId());
     }
     const local = snapshots.localPlayer(localPlayerId);
     if (local?.alive) {
@@ -621,15 +634,34 @@ function availableWeapons(): WeaponDef[] {
     .sort((a, b) => a.unlock_streak - b.unlock_streak || a.id - b.id);
 }
 
+function commitWeaponSwitch(next: number) {
+  if (next === selectedWeapon) {
+    return;
+  }
+  previousWeapon = selectedWeapon;
+  cancelCharge();
+  selectedWeapon = next;
+}
+
+function swapToPreviousWeapon() {
+  if (previousWeapon === null) {
+    return;
+  }
+  if (!availableWeapons().some((weapon) => weapon.id === previousWeapon)) {
+    return;
+  }
+  const current = selectedWeapon;
+  cancelCharge();
+  selectedWeapon = previousWeapon;
+  previousWeapon = current;
+}
+
 function selectWeaponSlot(index: number) {
   const weapon = availableWeapons()[index];
   if (!weapon) {
     return;
   }
-  if (weapon.id !== selectedWeapon) {
-    cancelCharge();
-  }
-  selectedWeapon = weapon.id;
+  commitWeaponSwitch(weapon.id);
 }
 
 function cycleWeapon(direction: number) {
@@ -639,11 +671,7 @@ function cycleWeapon(direction: number) {
   }
   const currentIndex = Math.max(0, ids.indexOf(selectedWeapon));
   const next = ids[(currentIndex + direction + ids.length) % ids.length];
-  if (next === selectedWeapon) {
-    return;
-  }
-  cancelCharge();
-  selectedWeapon = next;
+  commitWeaponSwitch(next);
 }
 
 function weaponLabel(weapon: number): string {

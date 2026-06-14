@@ -69,9 +69,13 @@ export class Hud {
   private readonly intermissionPlacement: HTMLElement;
   private readonly toggleScoreButton: HTMLButtonElement;
   private readonly toggleDebugButton: HTMLButtonElement;
+  private readonly helpOverlay: HTMLElement;
+  private readonly helpHint: HTMLElement;
   private readonly mobileHud: boolean;
   private scorePanelVisible = false;
   private debugPanelVisible = false;
+  private helpOpen = false;
+  private joined = false;
   private damageFlashResetTimeout: number | undefined;
 
   constructor(root: HTMLElement, defaultSocketUrl: string) {
@@ -93,6 +97,27 @@ export class Hud {
           </div>
         </section>
         <div id="pointer-hint">Click arena to focus</div>
+        <div id="help-hint">Press &apos;H&apos; for help</div>
+
+        <section id="help-overlay" aria-label="Controls help">
+          <div class="help-card">
+            <h2>Controls</h2>
+            <dl class="help-list">
+              <div><dt>Move</dt><dd>W A S D</dd></div>
+              <div><dt>Jump</dt><dd>Space</dd></div>
+              <div><dt>Aim</dt><dd>Mouse</dd></div>
+              <div><dt>Shoot</dt><dd>Left click</dd></div>
+              <div><dt>Scope</dt><dd>Shift or right click</dd></div>
+              <div><dt>Cycle weapons</dt><dd>Q / E</dd></div>
+              <div><dt>Previous weapon</dt><dd>F</dd></div>
+              <div><dt>Weapon slots</dt><dd>1 – 9</dd></div>
+              <div><dt>Focus arena</dt><dd>Click game view</dd></div>
+              <div><dt>Release focus</dt><dd>Esc</dd></div>
+              <div><dt>Help</dt><dd>H</dd></div>
+            </dl>
+            <p class="help-footer">Press H to close</p>
+          </div>
+        </section>
 
         <div id="left-joystick-zone" class="joystick-zone"></div>
         <div id="right-joystick-zone" class="joystick-zone"></div>
@@ -187,6 +212,8 @@ export class Hud {
     this.intermissionPlacement = this.required('intermission-placement');
     this.toggleScoreButton = this.required('toggle-score-button') as HTMLButtonElement;
     this.toggleDebugButton = this.required('toggle-debug-button') as HTMLButtonElement;
+    this.helpOverlay = this.required('help-overlay');
+    this.helpHint = this.required('help-hint');
 
     const elements = this.elements();
     elements.nameInput.value = (window.localStorage.getItem('robot-sniper.name') || randomName()).slice(0, MAX_PLAYER_NAME_LENGTH);
@@ -221,11 +248,30 @@ export class Hud {
   }
 
   setJoined(joined: boolean) {
+    this.joined = joined;
     this.elements().joinOverlay.classList.toggle('hidden', joined);
     if (!joined) {
       this.clearKillFeed();
       this.setMobilePanelVisibility(false, false);
+      this.setHelpOpen(false);
     }
+    this.updateHelpHint();
+  }
+
+  toggleHelp(): boolean {
+    this.setHelpOpen(!this.helpOpen);
+    return this.helpOpen;
+  }
+
+  setHelpOpen(open: boolean) {
+    this.helpOpen = open;
+    this.helpOverlay.classList.toggle('visible', open);
+    this.updateHelpHint();
+  }
+
+  private updateHelpHint() {
+    const show = !this.mobileHud && this.joined && !this.helpOpen;
+    this.helpHint.classList.toggle('visible', show);
   }
 
   setJoinStatus(message: string) {
