@@ -73,7 +73,7 @@ var weaponCatalog = []WeaponDef{
 		Cooldown: 1.5, BodyDamage: MaxHealth, HeadDamage: MaxHealth,
 		MoveSpeedMul: 2.5, ScopedMoveMul: 0,
 		GravityMul: 2.4, JumpMul: 1.3,
-		Range: 7,
+		Range: 9,
 		Color: 0xc78a4b, Sound: "baseball-hit", ViewModel: "club",
 	},
 	{
