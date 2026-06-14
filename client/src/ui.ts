@@ -60,6 +60,7 @@ export class Hud {
   private readonly chargeFill: HTMLElement;
   private readonly scoreboardBody: HTMLElement;
   private readonly messages: HTMLElement;
+  private readonly announcements: HTMLElement;
   private readonly debugOverlay: HTMLElement;
   private readonly damageFlash: HTMLElement;
   private readonly deathOverlay: HTMLElement;
@@ -188,18 +189,22 @@ export class Hud {
             <section id="kill-feed" class="hud-panel" aria-label="Kill feed"></section>
           </div>
 
-          <section id="vitals" class="hud-panel">
-            <div class="health-row">
-              <span>Health</span>
-              <strong id="health-value">--</strong>
-            </div>
-            <div id="health-track"><div id="health-fill"></div></div>
-            <div class="status-line"><span>Reload</span><strong id="reload-status">--</strong></div>
-            <div class="status-line"><span>Respawn</span><strong id="respawn-status">--</strong></div>
-            <div class="status-line"><span>Weapon</span><strong id="weapon-status">Rifle</strong></div>
-            <div id="charge-line" class="status-line"><span>Charge</span><strong id="charge-status">--</strong></div>
-            <div id="charge-track"><div id="charge-fill"></div></div>
-          </section>
+          <div id="right-hud">
+            <section id="vitals" class="hud-panel">
+              <div class="health-row">
+                <span>Health</span>
+                <strong id="health-value">--</strong>
+              </div>
+              <div id="health-track"><div id="health-fill"></div></div>
+              <div class="status-line"><span>Reload</span><strong id="reload-status">--</strong></div>
+              <div class="status-line"><span>Respawn</span><strong id="respawn-status">--</strong></div>
+              <div class="status-line"><span>Weapon</span><strong id="weapon-status">Rifle</strong></div>
+              <div id="charge-line" class="status-line"><span>Charge</span><strong id="charge-status">--</strong></div>
+              <div id="charge-track"><div id="charge-fill"></div></div>
+            </section>
+
+            <div id="announcements" aria-live="polite"></div>
+          </div>
 
           <section id="round-panel" class="hud-panel">
             <span>Round</span>
@@ -229,6 +234,7 @@ export class Hud {
     this.chargeFill = this.required('charge-fill');
     this.scoreboardBody = this.required('scoreboard-body');
     this.messages = this.required('messages');
+    this.announcements = this.required('announcements');
     this.debugOverlay = this.required('debug-overlay');
     this.damageFlash = this.required('damage-flash');
     this.deathOverlay = this.required('death-overlay');
@@ -371,7 +377,8 @@ export class Hud {
     const item = document.createElement('div');
     item.className = `message ${tone}`;
     item.textContent = text;
-    this.messages.prepend(item);
+    const target = tone === 'kill' ? this.messages : this.announcements;
+    target.prepend(item);
     window.setTimeout(() => item.remove(), 3200);
   }
 

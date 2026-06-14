@@ -260,12 +260,33 @@ select {
   bottom: auto;
 }
 
-#vitals {
+#right-hud {
+  position: fixed;
   top: 12px;
   right: 12px;
-  left: auto;
+  z-index: 10;
+  display: grid;
+  gap: 8px;
   width: 218px;
+}
+
+#right-hud .hud-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  bottom: auto;
+}
+
+#vitals {
+  width: 100%;
   padding: 10px;
+}
+
+#announcements {
+  display: grid;
+  gap: 4px;
+  width: 100%;
 }
 
 #kill-feed {
@@ -529,10 +550,10 @@ select {
   width: min(430px, calc(100vw - 32px));
   gap: 6px;
   transform: translateX(-50%);
+  z-index: 11;
 }
 
 .message {
-  justify-self: center;
   max-width: 100%;
   padding: 8px 12px;
   border: 1px solid rgb(255 255 255 / 18%);
@@ -543,14 +564,34 @@ select {
   font-weight: 700;
 }
 
-.message.good {
-  border-color: rgb(119 226 167 / 36%);
-  color: #d9ffe8;
+#messages .message {
+  justify-self: center;
 }
 
-.message.bad {
-  border-color: rgb(255 116 104 / 45%);
-  color: #ffe1dc;
+#announcements .message {
+  border-color: rgb(235 246 248 / 14%);
+  background: rgb(12 17 19 / 58%);
+  color: #c8d5d8;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.message.good,
+#announcements .message.good {
+  border-color: rgb(119 226 167 / 28%);
+  color: #b8efd4;
+}
+
+.message.bad,
+#announcements .message.bad {
+  border-color: rgb(255 116 104 / 32%);
+  color: #f0b5ad;
+}
+
+#announcements .message.info {
+  color: #b8c7cc;
 }
 
 .message.kill {
@@ -1057,7 +1098,7 @@ body.mobile-device #left-hud {
   width: min(320px, calc(100vw - 120px));
 }
 
-body.mobile-device #vitals {
+body.mobile-device #right-hud {
   width: min(218px, calc(100vw - 120px));
 }
 
