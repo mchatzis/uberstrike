@@ -597,21 +597,12 @@ function availableWeapons(): WeaponDef[] {
     .sort((a, b) => a.unlock_streak - b.unlock_streak || a.id - b.id);
 }
 
-// Fixed weapon slots in the same order the HUD lists them (by unlock streak, then id):
-// slot 1 Rifle, 2 Club, 3 Grenade, 4 Cannon, 5 Laser, 6 Harpoon. A slot maps to the same
-// weapon whether or not it is unlocked; selecting a locked slot is a no-op.
-function weaponSlots(): WeaponDef[] {
-  return weaponCatalog()
-    .slice()
-    .sort((a, b) => a.unlock_streak - b.unlock_streak || a.id - b.id);
-}
-
 function selectWeaponSlot(index: number) {
-  const slot = weaponSlots()[index];
-  if (!slot || !availableWeapons().some((weapon) => weapon.id === slot.id)) {
+  const weapon = availableWeapons()[index];
+  if (!weapon) {
     return;
   }
-  selectedWeapon = slot.id;
+  selectedWeapon = weapon.id;
 }
 
 function cycleWeapon(direction: number) {
