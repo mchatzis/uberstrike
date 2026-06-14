@@ -56,6 +56,16 @@ interface BeamVisual {
   duration: number;
 }
 
+interface LocalBeamVisual {
+  root: THREE.Object3D;
+  mesh: THREE.Mesh;
+  core: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  coreMaterial: THREE.MeshBasicMaterial;
+  bornAt: number;
+  duration: number;
+}
+
 interface ExplosionVisual {
   mesh: THREE.Mesh;
   material: THREE.MeshBasicMaterial;
@@ -81,6 +91,8 @@ const VIEWMODEL_SCALE = 0.68;
 const WEAPON_MESH_LENGTH = 0.42;
 const WEAPON_LENGTH_RATIO = 0.38;
 const ROBOT_NATIVE_HEIGHT_FALLBACK = 1.86;
+const LOCAL_BEAM_MIN_LENGTH = 2.5;
+const LOCAL_BEAM_DURATION = 0.26;
 
 // Enemy name tags are revealed only when the aim ray crosses their body box (grown
 // by this padding for aim slack), within line of sight, and inside range — far
@@ -158,6 +170,7 @@ export class GameRenderer {
   private readonly impacts: ImpactVisual[] = [];
   private readonly flashes: FlashVisual[] = [];
   private readonly beams: BeamVisual[] = [];
+  private readonly localBeams: LocalBeamVisual[] = [];
   private readonly explosions: ExplosionVisual[] = [];
   private readonly labelLayer: HTMLElement;
   private readonly viewModelRoot = new THREE.Group();
@@ -576,18 +589,95 @@ export class GameRenderer {
   }
 
   addLaserBeam(origin: Vec3, end: Vec3, color: number = LASER_COLOR) {
-    const start = new THREE.Vector3(origin.x, origin.y, origin.z);
-    const finish = new THREE.Vector3(end.x, end.y, end.z);
+    const beam = this.buildBeamCylinder(
+      new THREE.Vector3(origin.x, origin.y, origin.z),
+      new THREE.Vector3(end.x, end.y, end.z),
+      color,
+    );
+    if (beam) {
+      this.beams.push(beam);
+    }
+  }
+
+  addLocalLaserBeam(end: Vec3, color: number = LASER_COLOR) {
+    this.camera.updateMatrixWorld(true);
+    const startLocal = this.hitscanMuzzleCameraLocal();
+    const endLocal = new THREE.Vector3(end.x, end.y, end.z).applyMatrix4(this.camera.matrixWorldInverse);
+    const delta = endLocal.clone().sub(startLocal);
+    let length = delta.length();
+    if (length < 0.001) {
+      delta.set(0, 0, -1);
+      length = LOCAL_BEAM_MIN_LENGTH;
+    } else if (length < LOCAL_BEAM_MIN_LENGTH) {
+      delta.multiplyScalar(LOCAL_BEAM_MIN_LENGTH / length);
+      length = LOCAL_BEAM_MIN_LENGTH;
+    }
+    const direction = delta.clone().normalize();
+    const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    const midpoint = startLocal.clone().addScaledVector(direction, length / 2);
+
+    const material = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, length, 10, 1, true), material);
+    const coreMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf3e6ff,
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, length, 8), coreMaterial);
+
+    const root = new THREE.Group();
+    root.position.copy(midpoint);
+    root.quaternion.copy(orientation);
+    root.add(glow, core);
+    this.camera.add(root);
+    this.localBeams.push({
+      root,
+      mesh: glow,
+      core,
+      material,
+      coreMaterial,
+      bornAt: performance.now() / 1000,
+      duration: LOCAL_BEAM_DURATION,
+    });
+  }
+
+  private hitscanMuzzleCameraLocal(): THREE.Vector3 {
+    const viewModel = this.laserViewModel.visible
+      ? this.laserViewModel
+      : this.harpoonViewModel.visible
+        ? this.harpoonViewModel
+        : null;
+    const world = new THREE.Vector3();
+    if (viewModel) {
+      viewModel.updateMatrixWorld(true);
+      const emitterLocal =
+        viewModel === this.laserViewModel ? new THREE.Vector3(0, 0.01, -0.31) : new THREE.Vector3(0, 0.015, -0.6);
+      world.copy(emitterLocal).applyMatrix4(viewModel.matrixWorld);
+    } else {
+      world.copy(new THREE.Vector3(0.14, -0.12, -0.52)).applyMatrix4(this.camera.matrixWorld);
+    }
+    return world.applyMatrix4(this.camera.matrixWorldInverse);
+  }
+
+  private buildBeamCylinder(start: THREE.Vector3, finish: THREE.Vector3, color: number): BeamVisual | null {
     const delta = finish.clone().sub(start);
     const length = delta.length();
     if (length < 0.001) {
-      return;
+      return null;
     }
-    const orientation = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      delta.clone().normalize(),
-    );
-    const midpoint = start.clone().addScaledVector(delta, 0.5);
+    const direction = delta.clone().normalize();
+    const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    const midpoint = start.clone().addScaledVector(direction, length / 2);
 
     const material = new THREE.MeshBasicMaterial({
       color,
@@ -612,7 +702,7 @@ export class GameRenderer {
     core.quaternion.copy(orientation);
 
     this.effectsGroup.add(glow, core);
-    this.beams.push({ mesh: glow, core, material, coreMaterial, bornAt: performance.now() / 1000, duration: 0.26 });
+    return { mesh: glow, core, material, coreMaterial, bornAt: performance.now() / 1000, duration: LOCAL_BEAM_DURATION };
   }
 
   addExplosion(position: Vec3, radius: number, color: number) {
@@ -1503,6 +1593,21 @@ export class GameRenderer {
         beam.material.dispose();
         beam.coreMaterial.dispose();
         this.beams.splice(index, 1);
+      }
+    }
+
+    for (let index = this.localBeams.length - 1; index >= 0; index -= 1) {
+      const beam = this.localBeams[index];
+      const alpha = Math.max(0, 1 - (localNow - beam.bornAt) / beam.duration);
+      beam.material.opacity = alpha * 0.55;
+      beam.coreMaterial.opacity = alpha * 0.98;
+      if (alpha <= 0) {
+        this.camera.remove(beam.root);
+        beam.mesh.geometry.dispose();
+        beam.core.geometry.dispose();
+        beam.material.dispose();
+        beam.coreMaterial.dispose();
+        this.localBeams.splice(index, 1);
       }
     }
 

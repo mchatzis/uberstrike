@@ -7,7 +7,7 @@ const (
 	SnapshotRate = 60
 
 	MaxPlayers           = 10
-	RoundSeconds         = 10
+	RoundSeconds         = 5 * 60
 	IntermissionSeconds  = 8.0
 
 	MoveSpeed = float32(14)

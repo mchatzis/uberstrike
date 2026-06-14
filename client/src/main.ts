@@ -361,7 +361,11 @@ function handleShotResolved(event: GameEvent) {
     pendingShots.delete(resolved.shot_id);
     const def = weaponById(pending.weapon);
     if (def?.kind === 'hitscan') {
-      renderer.addLaserBeam(pending.origin, resolved.position, def.color);
+      if (resolved.shooter === localPlayerId) {
+        renderer.addLocalLaserBeam(resolved.position, def.color);
+      } else {
+        renderer.addLaserBeam(pending.origin, resolved.position, def.color);
+      }
     }
     if (def && def.splash_radius > 0) {
       renderer.addExplosion(resolved.position, def.splash_radius, def.color);
