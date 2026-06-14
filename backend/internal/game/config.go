@@ -36,9 +36,19 @@ const (
 	WeaponClub    uint8 = 2
 	WeaponCannon  uint8 = 3
 	WeaponGrenade uint8 = 4
-	WeaponCount         = 5
+	WeaponHarpoon uint8 = 5
+	WeaponCount         = 6
 
 	LaserRange = float32(600)
+
+	// Harpoon (triaina speargun): an instant trident shot that ignores walls. It is a
+	// short-range wall-tap, not a sniper — you switch to it when an enemy is just behind
+	// cover. Its real edge is recon: while held, the client reveals every enemy as an
+	// X-ray silhouette (see renderer xrayActive), so you can scout, then swap to commit.
+	HarpoonRange        = float32(40)
+	HarpoonBodyDamage   = 80
+	HarpoonHeadDamage   = 100
+	HarpoonUnlockStreak = 8
 
 	// Grenade launcher: a gravity-arcing splash weapon. Detonates on contact or when
 	// its fuse (GrenadeFuse, the projectile MaxAge) expires, whichever comes first.

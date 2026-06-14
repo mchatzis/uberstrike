@@ -41,6 +41,8 @@ type WeaponDef struct {
 	SplashRadius float32 `json:"splash_radius"` // 0 = none
 	SplashDamage int     `json:"splash_damage"`
 
+	PenetratesWalls bool `json:"penetrates_walls"` // shot ignores obstacles (harpoon)
+
 	// Self-launch (rocket-jump): on fire, if grounded AND aim is within LaunchConeDeg
 	// of straight-down, add a velocity impulse opposite the aim direction.
 	LaunchImpulse float32 `json:"launch_impulse"` // 0 = no self-launch
@@ -90,6 +92,13 @@ var weaponCatalog = []WeaponDef{
 		ProjectileSpeed: GrenadeProjectileSpeed, GravityScale: 1, MaxAge: GrenadeFuse,
 		SplashRadius: GrenadeSplashRadius, SplashDamage: GrenadeSplashDamage,
 		Color: 0x6fcf57, Sound: "explosion", ViewModel: "grenade",
+	},
+	{
+		ID: WeaponHarpoon, Name: "Harpoon", Kind: KindHitscan, UnlockStreak: HarpoonUnlockStreak,
+		Cooldown: 2.8, BodyDamage: HarpoonBodyDamage, HeadDamage: HarpoonHeadDamage,
+		MoveSpeedMul: 0.9, ScopedMoveMul: ScopedMoveSpeedMultiplier, GravityMul: 1, JumpMul: 1,
+		Range: HarpoonRange, GravityScale: 0, PenetratesWalls: true,
+		Color: 0x29d4c4, Sound: "shot", ViewModel: "harpoon",
 	},
 }
 

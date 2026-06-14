@@ -70,7 +70,7 @@ func shotPosition(shot *Shot, absoluteTime float64) Vec3 {
 
 func (r *Room) nearestShotHit(shot *Shot, start, end Vec3, sampleTime float64) (segmentShotHit, bool) {
 	best := segmentShotHit{fraction: 2}
-	if fraction, ok := r.segmentHitsWorld(start, end); ok {
+	if fraction, ok := r.segmentHitsWorld(start, end, weaponDef(shot.Weapon).PenetratesWalls); ok {
 		best = segmentShotHit{result: ShotHitWorld, fraction: fraction}
 	}
 	if playerHit, ok := r.segmentHitsPlayer(shot, start, end, sampleTime); ok && playerHit.fraction < best.fraction {
@@ -82,14 +82,19 @@ func (r *Room) nearestShotHit(shot *Shot, start, end Vec3, sampleTime float64) (
 	return segmentShotHit{}, false
 }
 
-func (r *Room) segmentHitsWorld(start, end Vec3) (float32, bool) {
+// segmentHitsWorld reports where the segment first meets static geometry. When
+// ignoreObstacles is set (wall-penetrating weapons), only the arena bounds stop the
+// shot, so obstacles no longer occlude players hiding behind them.
+func (r *Room) segmentHitsWorld(start, end Vec3, ignoreObstacles bool) (float32, bool) {
 	best := float32(2)
 	if fraction, ok := segmentAABBExit(start, end, r.Arena.Bounds); ok {
 		best = fraction
 	}
-	for _, obstacle := range r.Arena.Obstacles {
-		if fraction, ok := segmentAABBHit(start, end, obstacle); ok && fraction < best {
-			best = fraction
+	if !ignoreObstacles {
+		for _, obstacle := range r.Arena.Obstacles {
+			if fraction, ok := segmentAABBHit(start, end, obstacle); ok && fraction < best {
+				best = fraction
+			}
 		}
 	}
 	if best <= 1 {

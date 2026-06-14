@@ -82,6 +82,7 @@ export interface WeaponDef {
   max_age: number;
   splash_radius: number;
   splash_damage: number;
+  penetrates_walls: boolean;
   launch_impulse: number;
   launch_cone_deg: number;
   color: number;

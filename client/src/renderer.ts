@@ -15,6 +15,8 @@ interface PlayerVisual {
   clubWeapon: THREE.Group;
   cannonWeapon: THREE.Group;
   grenadeWeapon: THREE.Group;
+  harpoonWeapon: THREE.Group;
+  xraySilhouette: THREE.Group;
   materials: THREE.Material[];
   mixer: THREE.AnimationMixer | null;
   idleAction: THREE.AnimationAction | null;
@@ -87,6 +89,17 @@ const NAME_REVEAL_PADDING = 0.6;
 const NAME_REVEAL_DIST = 80;
 const NAME_REVEAL_DIST_SCOPED = 420;
 
+// X-ray silhouette boxes mirror the server hitboxes (collision.go playerBodyAABB /
+// playerHeadAABB) so the harpoon's scoped wall-reveal also shows where the headshot
+// box sits. Drawn with depthTest off so they punch through occluding walls.
+const XRAY_BODY_HALF_WIDTH = 0.9;
+const XRAY_BODY_HALF_DEPTH = 0.75;
+const XRAY_HEAD_MIN_Y = 2.6;
+const XRAY_HEAD_MAX_Y = 4.6;
+const XRAY_HEAD_HALF = 1.0;
+const XRAY_BODY_COLOR = 0x29d4c4;
+const XRAY_HEAD_COLOR = 0xffd36b;
+
 export interface RenderFrame {
   local: PredictionState | null;
   players: PlayerSnapshot[];
@@ -121,6 +134,7 @@ export class GameRenderer {
   private readonly clubViewModel: THREE.Group;
   private readonly cannonViewModel: THREE.Group;
   private readonly grenadeViewModel: THREE.Group;
+  private readonly harpoonViewModel: THREE.Group;
   private readonly trajectoryGroup = new THREE.Group();
   private readonly trajectoryLineMaterial: THREE.LineDashedMaterial;
   private readonly trajectoryLine: THREE.Line;
@@ -130,6 +144,7 @@ export class GameRenderer {
   private arenaFog: Arena['fog'] | null = null;
   private rules: Rules | undefined;
   private scoped = false;
+  private localWeapon = 0;
   private occluders: THREE.Object3D[] = [];
   private readonly raycaster = new THREE.Raycaster();
 
@@ -162,12 +177,14 @@ export class GameRenderer {
     this.clubViewModel = this.createClubViewModel();
     this.cannonViewModel = this.createCannonViewModel();
     this.grenadeViewModel = this.createGrenadeViewModel();
+    this.harpoonViewModel = this.createHarpoonViewModel();
     this.viewModelRoot.add(
       this.rifleViewModel,
       this.laserViewModel,
       this.clubViewModel,
       this.cannonViewModel,
       this.grenadeViewModel,
+      this.harpoonViewModel,
     );
     this.camera.add(this.viewModelRoot);
     this.scene.add(this.camera);
@@ -288,6 +305,7 @@ export class GameRenderer {
 
   update(frame: RenderFrame) {
     this.scoped = frame.scoped;
+    this.localWeapon = frame.weapon;
     this.updateCamera(frame.local, frame.scoped);
     this.updateViewModel(frame.local, frame.weapon);
     this.updatePlayers(frame.players, frame.localPlayerId);
@@ -429,6 +447,7 @@ export class GameRenderer {
     this.clubViewModel.visible = alive && view === 'club';
     this.cannonViewModel.visible = alive && view === 'cannon';
     this.grenadeViewModel.visible = alive && view === 'grenade';
+    this.harpoonViewModel.visible = alive && view === 'harpoon';
   }
 
   private buildRifleWeapon(): THREE.Group {
@@ -657,6 +676,85 @@ export class GameRenderer {
     return group;
   }
 
+  private buildHarpoonWeapon(): THREE.Group {
+    const group = new THREE.Group();
+    const HARPOON_TEAL = 0x29d4c4;
+    const metal = (color: number, emissive = 0, emissiveIntensity = 0) =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.55, emissive, emissiveIntensity });
+    const glow = (color: number, opacity = 0.9) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.16), metal(0x2c5a5f));
+    stock.position.set(0, -0.02, 0.12);
+    group.add(stock);
+
+    const launcher = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), metal(0x3f7d80, HARPOON_TEAL, 0.18));
+    launcher.position.set(0, 0.01, -0.02);
+    group.add(launcher);
+
+    // Trident shaft running forward to the prongs.
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 8), metal(0xcfe9e6));
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.set(0, 0.015, -0.28);
+    group.add(shaft);
+
+    // Triaina: a center prong flanked by two barbed side prongs.
+    const prong = (x: number, tilt: number) => {
+      const tine = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.16, 6), metal(0xe6f7f4, HARPOON_TEAL, 0.4));
+      tine.rotation.x = -Math.PI / 2;
+      tine.rotation.z = tilt;
+      tine.position.set(x, 0.015, -0.52);
+      group.add(tine);
+    };
+    prong(0, 0);
+    prong(-0.045, 0.16);
+    prong(0.045, -0.16);
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.01, 6, 12), glow(HARPOON_TEAL, 0.75));
+    collar.position.set(0, 0.015, -0.42);
+    group.add(collar);
+
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), glow(0xd6fffb, 0.95));
+    spark.position.set(0, 0.015, -0.6);
+    group.add(spark);
+
+    return group;
+  }
+
+  private createHarpoonViewModel(): THREE.Group {
+    const group = this.buildHarpoonWeapon();
+    group.position.set(0.18, -0.2, -0.32);
+    group.rotation.set(-0.04, 0.04, 0);
+    group.scale.setScalar(VIEWMODEL_SCALE);
+    return group;
+  }
+
+  private buildXraySilhouette(): THREE.Group {
+    const group = new THREE.Group();
+    const height = this.rules?.player_height ?? 4.5;
+    const panel = (color: number, opacity: number) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(XRAY_BODY_HALF_WIDTH * 2, height, XRAY_BODY_HALF_DEPTH * 2),
+      panel(XRAY_BODY_COLOR, 0.22),
+    );
+    body.position.y = height / 2;
+    body.renderOrder = 999;
+    group.add(body);
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(XRAY_HEAD_HALF * 2, XRAY_HEAD_MAX_Y - XRAY_HEAD_MIN_Y, XRAY_HEAD_HALF * 2),
+      panel(XRAY_HEAD_COLOR, 0.42),
+    );
+    head.position.y = (XRAY_HEAD_MIN_Y + XRAY_HEAD_MAX_Y) / 2;
+    head.renderOrder = 1000;
+    group.add(head);
+
+    group.visible = false;
+    return group;
+  }
+
   private createWorldWeaponRoot(
     anchor: THREE.Object3D,
     modelKind: PlayerVisual['modelKind'],
@@ -667,6 +765,7 @@ export class GameRenderer {
     clubWeapon: THREE.Group;
     cannonWeapon: THREE.Group;
     grenadeWeapon: THREE.Group;
+    harpoonWeapon: THREE.Group;
   } {
     const weaponRoot = new THREE.Group();
     const rifleWeapon = this.buildRifleWeapon();
@@ -674,18 +773,21 @@ export class GameRenderer {
     const clubWeapon = this.buildClubWeapon();
     const cannonWeapon = this.buildCannonWeapon();
     const grenadeWeapon = this.buildGrenadeWeapon();
+    const harpoonWeapon = this.buildHarpoonWeapon();
     const scale = this.computeWorldWeaponScale();
     rifleWeapon.scale.setScalar(scale);
     laserWeapon.scale.setScalar(scale);
     clubWeapon.scale.setScalar(scale);
     cannonWeapon.scale.setScalar(scale);
     grenadeWeapon.scale.setScalar(scale);
+    harpoonWeapon.scale.setScalar(scale);
     rifleWeapon.rotation.set(-0.06, 0, 0.02);
     laserWeapon.rotation.set(-0.04, 0, 0);
     clubWeapon.rotation.set(-0.04, 0, 0);
     cannonWeapon.rotation.set(-0.04, 0, 0);
     grenadeWeapon.rotation.set(-0.04, 0, 0);
-    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon);
+    harpoonWeapon.rotation.set(-0.04, 0, 0);
+    weaponRoot.add(rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon);
     weaponRoot.rotation.y = Math.PI;
     weaponRoot.position.copy(this.worldWeaponOffset(modelKind));
     anchor.add(weaponRoot);
@@ -694,7 +796,7 @@ export class GameRenderer {
         object.castShadow = true;
       }
     });
-    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon };
+    return { weaponRoot, rifleWeapon, laserWeapon, clubWeapon, cannonWeapon, grenadeWeapon, harpoonWeapon };
   }
 
   private computeWorldWeaponScale(): number {
@@ -723,6 +825,7 @@ export class GameRenderer {
     visual.clubWeapon.visible = player.alive && view === 'club';
     visual.cannonWeapon.visible = player.alive && view === 'cannon';
     visual.grenadeWeapon.visible = player.alive && view === 'grenade';
+    visual.harpoonWeapon.visible = player.alive && view === 'harpoon';
   }
 
   private updateScopedFog(scoped: boolean) {
@@ -753,7 +856,9 @@ export class GameRenderer {
 
       this.tintPlayer(visual, this.playerColor(player), player.alive ? 1 : 0.2);
       this.updatePlayerWeapon(visual, player);
-      this.updateLabel(visual.label, player);
+      const reveal = this.revealState(player);
+      this.updateLabel(visual.label, player, reveal.revealed);
+      visual.xraySilhouette.visible = player.alive && reveal.throughWall;
     });
 
     [...this.playerVisuals.keys()].forEach((id) => {
@@ -773,6 +878,8 @@ export class GameRenderer {
     const model = this.createPlayerModel(player);
     group.add(model.root);
     const weapons = this.createWorldWeaponRoot(group, model.kind);
+    const xraySilhouette = this.buildXraySilhouette();
+    group.add(xraySilhouette);
 
     this.playersGroup.add(group);
 
@@ -790,6 +897,8 @@ export class GameRenderer {
       clubWeapon: weapons.clubWeapon,
       cannonWeapon: weapons.cannonWeapon,
       grenadeWeapon: weapons.grenadeWeapon,
+      harpoonWeapon: weapons.harpoonWeapon,
+      xraySilhouette,
       materials: this.collectMaterials(model.root),
       mixer: null,
       idleAction: null,
@@ -981,7 +1090,7 @@ export class GameRenderer {
     });
   }
 
-  private updateLabel(label: HTMLDivElement, player: PlayerSnapshot) {
+  private updateLabel(label: HTMLDivElement, player: PlayerSnapshot, revealed: boolean) {
     if (!this.rules || !player.alive) {
       this.hideLabel(label);
       return;
@@ -997,7 +1106,7 @@ export class GameRenderer {
     label.style.display = 'block';
     label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     label.textContent = `${player.name}${player.is_bot ? ' [bot]' : ''}`;
-    label.style.opacity = this.nameRevealed(player) ? '1' : '0';
+    label.style.opacity = revealed ? '1' : '0';
   }
 
   private hideLabel(label: HTMLDivElement) {
@@ -1005,9 +1114,24 @@ export class GameRenderer {
     label.style.display = 'none';
   }
 
-  private nameRevealed(player: PlayerSnapshot): boolean {
-    if (!this.rules) {
-      return false;
+  // The harpoon's recon X-ray: simply holding a wall-penetrating weapon reveals every
+  // living enemy as a silhouette, anywhere on the map, through walls. No aim or
+  // line-of-sight gate — it is a scouting tool you swap to, then swap away to commit.
+  private xrayActive(): boolean {
+    const def = this.rules?.weapons.find((weapon) => weapon.id === this.localWeapon);
+    return Boolean(def?.penetrates_walls);
+  }
+
+  // revealed: show the name tag. throughWall: additionally draw the X-ray silhouette.
+  // With the harpoon, every enemy is revealed. Otherwise the name tag shows only when
+  // the aim ray crosses an in-range target with clear line of sight.
+  private revealState(player: PlayerSnapshot): { revealed: boolean; throughWall: boolean } {
+    const hidden = { revealed: false, throughWall: false };
+    if (!this.rules || !player.alive) {
+      return hidden;
+    }
+    if (this.xrayActive()) {
+      return { revealed: true, throughWall: true };
     }
     const hw = this.rules.player_half_width + NAME_REVEAL_PADDING;
     const hd = this.rules.player_half_depth + NAME_REVEAL_PADDING;
@@ -1018,14 +1142,14 @@ export class GameRenderer {
     const center = box.getCenter(new THREE.Vector3());
     const distance = this.camera.position.distanceTo(center);
     if (distance > (this.scoped ? NAME_REVEAL_DIST_SCOPED : NAME_REVEAL_DIST)) {
-      return false;
+      return hidden;
     }
     const forward = this.camera.getWorldDirection(new THREE.Vector3());
     this.raycaster.set(this.camera.position, forward);
     if (!this.raycaster.ray.intersectsBox(box)) {
-      return false;
+      return hidden;
     }
-    return this.hasLineOfSight(center, distance);
+    return { revealed: this.hasLineOfSight(center, distance), throughWall: false };
   }
 
   private hasLineOfSight(target: THREE.Vector3, distance: number): boolean {
