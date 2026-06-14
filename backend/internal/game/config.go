@@ -59,8 +59,8 @@ const (
 	// its fuse (GrenadeFuse, the projectile MaxAge) expires, whichever comes first.
 	GrenadeProjectileSpeed = float32(72)
 	GrenadeFuse            = 1.5
-	GrenadeSplashRadius    = float32(9)
-	GrenadeSplashDamage    = 120
+	GrenadeSplashRadius    = float32(15)
+	GrenadeSplashDamage    = 200
 
 	// Shotgun: a hitscan blast of ShotgunPellets pellets spread across a cone of
 	// ShotgunSpreadDeg (half-angle). Per-pellet damage is small; landing the whole

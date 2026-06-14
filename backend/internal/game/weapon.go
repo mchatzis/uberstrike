@@ -99,8 +99,8 @@ var weaponCatalog = []WeaponDef{
 	},
 	{
 		ID: WeaponCannon, Name: "Cannon", Kind: KindProjectile, UnlockStreak: 2,
-		Cooldown: 3.0, MoveSpeedMul: 0.85, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
-		ProjectileSpeed: 90, GravityScale: 0, MaxAge: 4,
+		Cooldown: 2.5, MoveSpeedMul: 0.85, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
+		ProjectileSpeed: 100, GravityScale: 0, MaxAge: 4,
 		SplashRadius: 10, SplashDamage: 150,
 		LaunchImpulse: 75, LaunchConeDeg: 60,
 		ScopeMode: "zoom",
@@ -108,7 +108,7 @@ var weaponCatalog = []WeaponDef{
 	},
 	{
 		ID: WeaponGrenade, Name: "Grenade Launcher", Kind: KindProjectile, UnlockStreak: 7,
-		Cooldown: 1.8, MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
+		Cooldown: 4.0, MoveSpeedMul: 1, ScopedMoveMul: 0, GravityMul: 1, JumpMul: 1,
 		ProjectileSpeed: GrenadeProjectileSpeed, GravityScale: 1, MaxAge: GrenadeFuse,
 		SplashRadius: GrenadeSplashRadius, SplashDamage: GrenadeSplashDamage,
 		ScopeMode: "zoom", ScopedRangeMul: 2,
