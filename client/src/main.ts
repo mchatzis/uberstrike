@@ -9,6 +9,7 @@ import { Hud, MAX_PLAYER_NAME_LENGTH } from './ui';
 import { computeTrajectory } from './trajectory';
 import { clamp, directionFromAngles, lerpVec3 } from './vector';
 import { MobileControls } from './mobile-controls';
+import { getPalette, PALETTES, storePaletteId } from './palettes';
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) {
@@ -132,6 +133,14 @@ ui.joinForm.addEventListener('submit', (event) => {
   connection.join(socketUrl, playerName, avatarId);
 });
 
+function applyTheme(id: string) {
+  storePaletteId(id);
+  renderer.setPalette(getPalette(id));
+  ui.paletteSelect.value = id;
+}
+
+ui.paletteSelect.addEventListener('change', () => applyTheme(ui.paletteSelect.value));
+
 renderer.domElement.addEventListener('click', () => {
   if (mobileControls.enabled) {
     return;
@@ -243,6 +252,14 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyI' && joined) {
     hud.toggleDebug();
+    event.preventDefault();
+    return;
+  }
+  if (event.code === 'KeyC' && joined) {
+    const ids = Object.keys(PALETTES);
+    const next = ids[(ids.indexOf(ui.paletteSelect.value) + 1) % ids.length];
+    applyTheme(next);
+    hud.message(`Theme: ${getPalette(next).name}`, 'info');
     event.preventDefault();
     return;
   }

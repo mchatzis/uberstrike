@@ -289,6 +289,32 @@ select {
   width: 100%;
 }
 
+#theme-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(235 246 248 / 70%);
+  pointer-events: auto;
+}
+
+#theme-control select {
+  flex: 1;
+  max-width: 120px;
+  padding: 4px 6px;
+  border: 1px solid rgb(235 246 248 / 24%);
+  border-radius: 6px;
+  background: rgb(12 17 19 / 80%);
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+}
+
 #kill-feed {
   width: 100%;
   padding: 6px;

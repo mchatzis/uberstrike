@@ -1,6 +1,7 @@
 import type { ConnectionDebug } from './network';
 import type { PlayerId, PlayerSnapshot, Snapshot } from './protocol';
 import { isMobileDevice } from './mobile-controls';
+import { PALETTES, loadPaletteId } from './palettes';
 
 export const MAX_PLAYER_NAME_LENGTH = 20;
 export const MAX_CHAT_TEXT_LENGTH = 120;
@@ -25,6 +26,7 @@ export interface UiElements {
   nameInput: HTMLInputElement;
   serverInput: HTMLInputElement;
   avatarSelect: HTMLSelectElement;
+  paletteSelect: HTMLSelectElement;
   joinStatus: HTMLElement;
   scopeOverlay: HTMLElement;
   crosshair: HTMLElement;
@@ -122,6 +124,7 @@ export class Hud {
               <div><dt>Previous weapon</dt><dd>F</dd></div>
               <div><dt>Weapon slots</dt><dd>1 – 9</dd></div>
               <div><dt>Chat</dt><dd>Enter</dd></div>
+              <div><dt>Cycle theme</dt><dd>C</dd></div>
               <div><dt>Focus arena</dt><dd>Click game view</dd></div>
               <div><dt>Release focus</dt><dd>Esc</dd></div>
               <div><dt>Help</dt><dd>H</dd></div>
@@ -204,6 +207,15 @@ export class Hud {
             </section>
 
             <div id="announcements" aria-live="polite"></div>
+
+            <label id="theme-control" class="hud-panel">
+              <span>Theme</span>
+              <select id="palette-id" name="paletteId">
+                ${Object.entries(PALETTES)
+                  .map(([id, palette]) => `<option value="${id}">${palette.name}</option>`)
+                  .join('')}
+              </select>
+            </label>
           </div>
 
           <section id="round-panel" class="hud-panel">
@@ -256,6 +268,7 @@ export class Hud {
     const elements = this.elements();
     elements.nameInput.value = (window.localStorage.getItem('robot-sniper.name') || randomName()).slice(0, MAX_PLAYER_NAME_LENGTH);
     elements.serverInput.value = defaultSocketUrl;
+    elements.paletteSelect.value = loadPaletteId();
 
     if (this.mobileHud) {
       this.initializeMobileHudToggles();
@@ -271,6 +284,7 @@ export class Hud {
       nameInput: this.required('player-name') as HTMLInputElement,
       serverInput: this.required('server-url') as HTMLInputElement,
       avatarSelect: this.required('avatar-id') as HTMLSelectElement,
+      paletteSelect: this.required('palette-id') as HTMLSelectElement,
       joinStatus: this.required('join-status'),
       scopeOverlay: this.required('scope-overlay'),
       crosshair: this.required('crosshair'),

@@ -4,6 +4,7 @@ import type { Arena, PlayerId, PlayerSnapshot, Rules, ShotSnapshot, Vec3 } from 
 import type { PredictionState } from './movement';
 import type { Trajectory } from './trajectory';
 import { aabbCenter, aabbSize, directionFromAngles } from './vector';
+import { getPalette, loadPaletteId, type EnvironmentPalette } from './palettes';
 
 interface PlayerVisual {
   group: THREE.Group;
@@ -203,6 +204,11 @@ export class GameRenderer {
   private occluders: THREE.Object3D[] = [];
   private intermissionActive = false;
   private readonly raycaster = new THREE.Raycaster();
+  private palette: EnvironmentPalette = getPalette(loadPaletteId());
+  private floorMaterial: THREE.MeshStandardMaterial | undefined;
+  private obstacleMaterials: THREE.MeshStandardMaterial[] = [];
+  private obstacleEdgeMaterials: THREE.LineBasicMaterial[] = [];
+  private boundsHelper: THREE.Box3Helper | undefined;
 
   constructor(container: HTMLElement, labelLayer: HTMLElement) {
     this.labelLayer = labelLayer;
@@ -213,8 +219,8 @@ export class GameRenderer {
     this.renderer.shadowMap.enabled = true;
     container.appendChild(this.domElement);
 
-    this.scene.background = new THREE.Color(0xb8bec2);
-    this.scene.fog = new THREE.Fog(0xb8bec2, 35, 150);
+    this.scene.background = new THREE.Color(this.palette.sky);
+    this.scene.fog = new THREE.Fog(this.palette.sky, 35, 150);
     this.scene.add(this.arenaGroup, this.playersGroup, this.shotsGroup, this.effectsGroup, this.podiumGroup);
     this.buildPodiumStands();
     this.podiumGroup.visible = false;
@@ -280,17 +286,20 @@ export class GameRenderer {
     this.arenaFog = arena.fog;
     this.clearGroup(this.arenaGroup);
     this.occluders = [];
-    this.scene.fog = new THREE.Fog(0xb8bec2, arena.fog.near, arena.fog.far);
+    this.obstacleMaterials = [];
+    this.obstacleEdgeMaterials = [];
+    this.scene.fog = new THREE.Fog(this.palette.sky, arena.fog.near, arena.fog.far);
 
     const boundsCenter = aabbCenter(arena.bounds);
     const boundsSize = aabbSize(arena.bounds);
     const floorGeometry = new THREE.PlaneGeometry(boundsSize.x, boundsSize.z, 24, 24);
     floorGeometry.rotateX(-Math.PI / 2);
     const floorMaterial = new THREE.MeshStandardMaterial({
-      color: 0x8c9699,
+      color: this.palette.floor,
       roughness: 0.86,
       metalness: 0.02,
     });
+    this.floorMaterial = floorMaterial;
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.receiveShadow = true;
     floor.position.set(boundsCenter.x, arena.bounds.min.y, boundsCenter.z);
@@ -301,11 +310,12 @@ export class GameRenderer {
         new THREE.Vector3(arena.bounds.min.x, arena.bounds.min.y, arena.bounds.min.z),
         new THREE.Vector3(arena.bounds.max.x, arena.bounds.max.y, arena.bounds.max.z),
       ),
-      0x40515a,
+      this.palette.bounds,
     );
+    this.boundsHelper = boundsHelper;
     this.arenaGroup.add(boundsHelper);
 
-    const obstaclePalette = [0x5d666b, 0x747d82, 0x4f5a5f, 0x69767a, 0x566066];
+    const obstaclePalette = this.palette.obstacles;
     arena.obstacles.forEach((box, index) => {
       const size = aabbSize(box);
       const center = aabbCenter(box);
@@ -314,6 +324,7 @@ export class GameRenderer {
         roughness: 0.72,
         metalness: 0.08,
       });
+      this.obstacleMaterials.push(material);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material);
       mesh.position.set(center.x, center.y, center.z);
       mesh.castShadow = true;
@@ -321,10 +332,9 @@ export class GameRenderer {
       this.arenaGroup.add(mesh);
       this.occluders.push(mesh);
 
-      const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(mesh.geometry),
-        new THREE.LineBasicMaterial({ color: 0xc5d0d3, transparent: true, opacity: 0.25 }),
-      );
+      const edgeMaterial = new THREE.LineBasicMaterial({ color: this.palette.obstacleEdge, transparent: true, opacity: 0.25 });
+      this.obstacleEdgeMaterials.push(edgeMaterial);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), edgeMaterial);
       edges.position.copy(mesh.position);
       this.arenaGroup.add(edges);
     });
@@ -393,6 +403,18 @@ export class GameRenderer {
       membrane.position.set(portal.position.x, centerY, portal.position.z);
       this.arenaGroup.add(membrane);
     });
+  }
+
+  setPalette(palette: EnvironmentPalette) {
+    this.palette = palette;
+    (this.scene.background as THREE.Color | null)?.set(palette.sky);
+    (this.scene.fog as THREE.Fog | null)?.color.set(palette.sky);
+    this.floorMaterial?.color.set(palette.floor);
+    this.obstacleMaterials.forEach((material, index) => {
+      material.color.set(palette.obstacles[index % palette.obstacles.length]);
+    });
+    this.obstacleEdgeMaterials.forEach((material) => material.color.set(palette.obstacleEdge));
+    (this.boundsHelper?.material as THREE.LineBasicMaterial | undefined)?.color.set(palette.bounds);
   }
 
   update(frame: RenderFrame) {
@@ -1819,7 +1841,7 @@ export class GameRenderer {
     }
 
     if (!Number.isFinite(serverNow)) {
-      this.scene.background = new THREE.Color(0xb8bec2);
+      this.scene.background = new THREE.Color(this.palette.sky);
     }
   }
 
